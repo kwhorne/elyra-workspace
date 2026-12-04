@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.21.0
+
+Two cards for what a turn leaves behind besides code: environment variables
+the example file doesn't list, and what it did to the app's database, with a
+warning when a migration would hurt a database with data in it. Also a fix for
+restoring the database of a turn that changed no file.
+
+- **New environment variables for .env.example.** After each turn, Elyra looks
+  at the lines it added for environment variables read the usual ways (`env()`
+  and `getenv()` in PHP, `std::env::var` and `env!` in Rust, `process.env` and
+  `import.meta.env`, `os.environ` and `os.getenv` in Python, `ENV[]` in Ruby,
+  `os.Getenv` in Go). Those the nearest example file (`.env.example`,
+  `.env.sample`, …) doesn't list, and the code didn't read before, appear on a
+  **Not in .env.example** card: **Add to .env.example** adds them as `X=`. No
+  model is asked. See
+  [New environment variables](docs/context-and-goals.md#new-environment-variables).
+- **What a turn did to the database.** In apps Grove runs, with the database in
+  checkpoints, the database after each turn is compared with its snapshot from
+  before: tables, columns, indexes and row counts. A **Database changed** card
+  lists what changed and warns about a column added `NOT NULL` without a
+  default to a table with rows, a column made `NOT NULL`, a column or table
+  dropped with data, and a table that lost most of its rows, with **Ask the
+  agent to make it safe**. SQLite is read directly; MySQL and ElyraSQL from
+  Grove's dumps, after turns that ran or wrote migrations. See
+  [What a turn did to the database](docs/context-and-goals.md#what-a-turn-did-to-the-database).
+- **Restoring a turn that changed no file restores its own database.** Turns
+  that changed no file share a checkpoint, and **Restore files** put back the
+  database from the first of them, not from the turn you chose. Each database
+  snapshot now remembers its turn. Snapshots taken before 1.21 are matched as
+  before.
+
 ## 1.20.0
 
 Two guards for what an agent does with a plan and a branch: Scope Fence keeps
