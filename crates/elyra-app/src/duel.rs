@@ -149,6 +149,35 @@ fn save(store: &Store, duel: &Duel) {
     }
 }
 
+/// A thread was deleted: once neither of a duel's threads is left, the duel
+/// goes, and so does the snapshot of Red's tests (`refs/elyra/duel/<id>` in
+/// the project's repository at `root`).
+pub fn thread_deleted(store: &Store, thread: ThreadId, root: Option<&Path>) {
+    let left = |t: ThreadId| t != thread && store.thread(t).ok().flatten().is_some();
+    let (gone, kept): (Vec<Duel>, Vec<Duel>) = all(store).into_iter().partition(|duel| {
+        (duel.red == thread || duel.blue == Some(thread))
+            && !left(duel.red)
+            && !duel.blue.is_some_and(left)
+    });
+    if gone.is_empty() {
+        return;
+    }
+    let saved = serde_json::to_string(&kept)
+        .map_err(anyhow::Error::from)
+        .and_then(|json| store.set_setting(KEY, &json));
+    if let Err(err) = saved {
+        log::warn!("forgetting a duel: {err:#}");
+    }
+    if let Some(root) = root {
+        for duel in gone {
+            let prefix = format!("refs/elyra/duel/{}", duel.id.simple());
+            if let Err(err) = elyra_git::checkpoint::delete_refs(root, &prefix) {
+                log::warn!("deleting {prefix}: {err:#}");
+            }
+        }
+    }
+}
+
 /// The duel a thread is Red or Blue in.
 pub fn of_thread(store: &Store, thread: ThreadId) -> Option<Duel> {
     all(store)
@@ -1062,8 +1091,8 @@ pub fn start_dialog(app: Entity<AppState>, project: ProjectId, window: &mut Wind
 #[cfg(test)]
 mod tests {
     use super::{
-        BLUE, Duel, Phase, RED, RED_MORE, blue_prompt, harden_prompt, last_checks_passed,
-        red_prompt,
+        BLUE, Duel, Phase, RED, RED_MORE, all, blue_prompt, harden_prompt, last_checks_passed,
+        red_prompt, save, thread_deleted,
     };
     use elyra_core::{ItemContent, ProviderKind, TranscriptItem};
 
@@ -1124,6 +1153,69 @@ mod tests {
             serde_json::from_str::<Vec<Duel>>(&json).unwrap(),
             vec![duel]
         );
+    }
+
+    #[test]
+    fn a_duel_goes_with_the_last_of_its_threads() {
+        let repo = std::env::temp_dir().join(format!("elyra-duel-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .output()
+                .unwrap()
+        };
+        git(&["init", "-q"]);
+        std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+        let store = elyra_core::Store::open_in_memory().unwrap();
+        let project = store.add_project(&repo).unwrap();
+        let thread = || {
+            store
+                .create_thread(
+                    project.id,
+                    ProviderKind::Claude,
+                    None,
+                    elyra_core::PermissionMode::Ask,
+                    elyra_core::Environment::Local,
+                )
+                .unwrap()
+                .id
+        };
+        let (red, blue) = (thread(), thread());
+        let duel = Duel {
+            id: uuid::Uuid::new_v4(),
+            project: project.id,
+            requirement: "r".into(),
+            red,
+            blue_provider: ProviderKind::Claude,
+            blue: Some(blue),
+            phase: Phase::Done,
+            tests: vec![],
+            locked: None,
+            tries: 0,
+            restores: 0,
+            challenges: 0,
+            hardened: 0,
+        };
+        save(&store, &duel);
+        let refname = format!("refs/elyra/duel/{}/tests", duel.id.simple());
+        elyra_git::checkpoint::create(&repo, &refname, "tests").unwrap();
+        let has_ref = || !git(&["for-each-ref", &refname]).stdout.is_empty();
+        assert!(has_ref());
+
+        // Blue is still there: the duel stays.
+        store.delete_thread(red).unwrap();
+        thread_deleted(&store, red, Some(&repo));
+        assert_eq!(all(&store).len(), 1);
+        assert!(has_ref());
+
+        store.delete_thread(blue).unwrap();
+        thread_deleted(&store, blue, Some(&repo));
+        assert!(all(&store).is_empty());
+        assert!(!has_ref());
+        std::fs::remove_dir_all(&repo).unwrap();
     }
 
     #[test]

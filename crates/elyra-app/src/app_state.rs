@@ -568,6 +568,8 @@ impl AppState {
             if let Ok(root) = elyra_git::repo_root(&dir) {
                 let _ = elyra_git::checkpoint::delete_refs(&root, &prefix);
             }
+            let root = elyra_git::repo_root(&project.path).ok();
+            crate::duel::thread_deleted(&self.store, id, root.as_deref());
         }
         self.threads.retain(|t| t.id != id);
         let side_chats: Vec<ThreadId> = self

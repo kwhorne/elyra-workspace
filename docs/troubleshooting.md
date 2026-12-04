@@ -14,7 +14,8 @@ Everything is stored in `~/.elyra`:
 | `logs/crash.log` | Details of crashes |
 
 Checkpoints are hidden Git references (`refs/elyra/…`) inside each project's
-repository. Deleting a thread removes them.
+repository. Deleting a thread removes them; a Red vs. Blue duel's snapshot of
+the tests goes when both of its threads are deleted.
 
 To run a separate copy with its own data, for example to try something out, set
 `ELYRA_HOME`:

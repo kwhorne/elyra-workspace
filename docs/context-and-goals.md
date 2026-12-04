@@ -140,7 +140,8 @@ repository's `.elyra/invariants`, so your team and other tools have it too:
   don't count).
 - `command`: a shell command that must succeed, run at the top of the project
   with the files in `ELYRA_FILES`, one per line (under a minute). What it
-  starts is stopped with it, and what it leaves running once it ends.
+  starts is stopped with it, and what it leaves running once it ends. **Stop**
+  stops it too.
 
 After every turn that changed files, the invariants covering what the message
 changed (its automatic fixes included) are checked, in milliseconds and without a
@@ -182,7 +183,8 @@ tries it.
   one gets the agent's **Escalation model** (Settings → Providers, e.g. `opus`)
   and its highest effort; the thread goes back to its own model afterwards. With
   no escalation model set, only the effort goes up.
-- **Stop** stops the checks too. A check is stopped after 20 minutes.
+- **Stop** stops the checks too, the invariants' commands included. A check is
+  stopped after 20 minutes.
 - Notifications, Félagi reports and `wait_for_thread` wait for the checks, so
   *finished* means the checks passed.
 

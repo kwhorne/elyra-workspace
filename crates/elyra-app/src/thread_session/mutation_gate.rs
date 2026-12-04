@@ -78,6 +78,12 @@ impl ThreadSession {
         cx.spawn(async move |this, cx| {
             let chosen = job.await;
             let _ = this.update(cx, |this, cx| {
+                // Stopped, or a new message was sent, while the changes were
+                // being chosen: no card in the middle of the next turn.
+                if cancel.load(Ordering::Relaxed) {
+                    this.mutation_cancel = None;
+                    return;
+                }
                 let (dir, root, after, candidates) = match chosen {
                     Ok(chosen) if !chosen.3.is_empty() => chosen,
                     Ok(_) => {

@@ -5,7 +5,7 @@
 //! longer fit were compacted away. Estimates are about four characters a token.
 
 use elyra_core::{ItemContent, ItemId, TranscriptItem};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// The notice a cleared context leaves in the transcript.
 pub const CLEARED: &str = "Context cleared — the next message starts a new conversation.";
@@ -103,6 +103,21 @@ pub fn report(items: &[TranscriptItem], used: Option<u64>, window: Option<u64>) 
             _ => None,
         })
         .collect();
+    // Each call by its id, for its result's label (the first, if one repeats).
+    let mut calls: HashMap<&str, (&str, &serde_json::Value)> = HashMap::new();
+    for item in items {
+        if let ItemContent::ToolUse {
+            tool_use_id,
+            name,
+            input,
+            ..
+        } = &item.content
+        {
+            calls
+                .entry(tool_use_id.as_str())
+                .or_insert((name.as_str(), input));
+        }
+    }
     let mut entries: Vec<Entry> = items
         .iter()
         .filter_map(|item| {
@@ -127,17 +142,8 @@ pub fn report(items: &[TranscriptItem], used: Option<u64>, window: Option<u64>) 
                     content,
                     ..
                 } if !subagent_calls.contains(tool_use_id.as_str()) => {
-                    let call = items.iter().find_map(|i| match &i.content {
-                        ItemContent::ToolUse {
-                            tool_use_id: id,
-                            name,
-                            input,
-                            ..
-                        } if id == tool_use_id => Some(format!(
-                            "{name} {}",
-                            crate::transcript::tool_summary(name, input)
-                        )),
-                        _ => None,
+                    let call = calls.get(tool_use_id.as_str()).map(|(name, input)| {
+                        format!("{name} {}", crate::transcript::tool_summary(name, input))
                     });
                     (
                         Kind::ToolResult,

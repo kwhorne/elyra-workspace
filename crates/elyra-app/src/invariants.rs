@@ -22,6 +22,7 @@ use std::collections::HashSet;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub const DIR: &str = ".elyra/invariants";
@@ -243,15 +244,20 @@ pub fn changes(root: &Path, before: &str) -> anyhow::Result<Vec<Changed>> {
 }
 
 /// Check `invariants` against `changed` (repository at `root`): the names of
-/// those that applied, and what broke. Blocking.
+/// those that applied, and what broke. Blocking; once `cancel` is set the
+/// command running is stopped and no more are checked.
 pub fn check(
     root: &Path,
     invariants: &[Invariant],
     changed: &[Changed],
+    cancel: &AtomicBool,
 ) -> (Vec<String>, Vec<BrokenInvariant>) {
     let mut checked = Vec::new();
     let mut broken = Vec::new();
     for invariant in invariants {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
         let Ok(glob) = glob(invariant.paths.trim()) else {
             continue;
         };
@@ -263,7 +269,7 @@ pub fn check(
             continue;
         }
         checked.push(invariant.name.clone());
-        broken.extend(check_one(root, invariant, &files, true));
+        broken.extend(check_one(root, invariant, &files, true, cancel));
     }
     (checked, broken)
 }
@@ -275,6 +281,7 @@ fn check_one(
     invariant: &Invariant,
     files: &[&Changed],
     added_only: bool,
+    cancel: &AtomicBool,
 ) -> Vec<BrokenInvariant> {
     let mut broken = Vec::new();
     let found = |path: Option<&str>, line: Option<usize>, detail: String| BrokenInvariant {
@@ -330,7 +337,7 @@ fn check_one(
     }
     if let Some(command) = &invariant.command {
         let list: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
-        if let Err(output) = run(root, command, &list.join("\n")) {
+        if let Err(output) = run_within(root, command, &list.join("\n"), COMMAND_LIMIT, cancel) {
             broken.push(found(None, None, output));
         }
     }
@@ -338,12 +345,15 @@ fn check_one(
 }
 
 /// Run an invariant's command in `root` with `ELYRA_FILES`: Err with the end
-/// of its output when it fails or takes too long.
-fn run(root: &Path, command: &str, files: &str) -> Result<(), String> {
-    run_within(root, command, files, COMMAND_LIMIT)
-}
-
-fn run_within(root: &Path, command: &str, files: &str, limit: Duration) -> Result<(), String> {
+/// of its output when it fails, takes longer than `limit` or is stopped
+/// (`cancel`).
+fn run_within(
+    root: &Path,
+    command: &str,
+    files: &str,
+    limit: Duration,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
     use std::os::unix::process::CommandExt as _;
     let child = Command::new("/bin/sh")
         .arg("-c")
@@ -371,7 +381,7 @@ fn run_within(root: &Path, command: &str, files: &str, limit: Duration) -> Resul
         if let Ok(Some(status)) = child.try_wait() {
             break Some(status);
         }
-        if started.elapsed() > limit {
+        if started.elapsed() > limit || cancel.load(Ordering::Relaxed) {
             stop_group(group);
             let _ = child.wait();
             break None;
@@ -400,6 +410,7 @@ fn run_within(root: &Path, command: &str, files: &str, limit: Duration) -> Resul
                 format!(":\n{tail}")
             }
         )),
+        None if cancel.load(Ordering::Relaxed) => Err(format!("`{command}` was stopped")),
         None => Err(format!(
             "`{command}` took longer than {} s",
             limit.as_secs()
@@ -444,7 +455,7 @@ pub fn try_on(root: &Path, invariant: &Invariant) -> Vec<BrokenInvariant> {
     if files.is_empty() {
         return Vec::new();
     }
-    check_one(root, invariant, &files, false)
+    check_one(root, invariant, &files, false, &AtomicBool::new(false))
 }
 
 /// A file name for an invariant: its name in lower case, words joined by `-`.
@@ -531,6 +542,7 @@ mod tests {
         validate,
     };
     use elyra_core::Invariant;
+    use std::sync::atomic::AtomicBool;
 
     fn invariant(paths: &str) -> Invariant {
         Invariant {
@@ -655,7 +667,7 @@ mod tests {
             ),
             ("src/lib.rs".to_string(), vec![(1, "// TODO".to_string())]),
         ];
-        let (_, broken) = check(&root, &[todos.clone()], &changed);
+        let (_, broken) = check(&root, &[todos.clone()], &changed, &AtomicBool::new(false));
         let paths: Vec<_> = broken.iter().filter_map(|b| b.path.as_deref()).collect();
         assert_eq!(paths, ["src/lib.rs"]);
         std::fs::remove_dir_all(&root).unwrap();
@@ -671,6 +683,7 @@ mod tests {
             "sleep 30 &\necho waiting\nsleep 30",
             "",
             std::time::Duration::from_secs(1),
+            &AtomicBool::new(false),
         );
         assert!(slow.unwrap_err().contains("took longer than 1 s"));
         assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
@@ -681,10 +694,32 @@ mod tests {
                 &root,
                 "sleep 30 &\necho started",
                 "",
-                std::time::Duration::from_secs(20)
+                std::time::Duration::from_secs(20),
+                &AtomicBool::new(false),
             ),
             Ok(())
         );
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn stop_stops_an_invariant_s_command() {
+        let root = std::env::temp_dir();
+        let cancel = std::sync::Arc::new(AtomicBool::new(false));
+        let stop = cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
+        let started = std::time::Instant::now();
+        let stopped = run_within(
+            &root,
+            "sleep 30",
+            "",
+            std::time::Duration::from_secs(60),
+            &cancel,
+        );
+        assert_eq!(stopped, Err("`sleep 30` was stopped".to_string()));
         assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
     }
 
@@ -735,7 +770,7 @@ mod tests {
             ),
             ("app/Old.php".to_string(), vec![]),
         ];
-        let (checked, broken) = check(&root, &invariants, &changed);
+        let (checked, broken) = check(&root, &invariants, &changed, &AtomicBool::new(false));
         assert_eq!(checked.len(), 2);
         let found: Vec<(Option<&str>, Option<usize>, &str)> = broken
             .iter()
@@ -765,7 +800,12 @@ mod tests {
             .filter(|i| i.name == "PHP files parse")
             .cloned()
             .collect();
-        let (_, broken) = check(&root, &parse, &[("app/Old.php".into(), vec![])]);
+        let (_, broken) = check(
+            &root,
+            &parse,
+            &[("app/Old.php".into(), vec![])],
+            &AtomicBool::new(false),
+        );
         assert!(
             broken[0]
                 .detail

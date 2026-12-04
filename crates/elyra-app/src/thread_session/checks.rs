@@ -57,7 +57,8 @@ impl ThreadSession {
                 _ => None,
             })
             .flatten();
-        // None: the turn changed no files; Some(None): no check command.
+        // None: the turn changed no files, or it was stopped; Some(None): no
+        // check command.
         let job = cx.background_executor().spawn(async move {
             let checkpoint = checkpoint.flatten();
             if !crate::checks::changed_since(&dir, checkpoint.as_deref()) {
@@ -81,10 +82,16 @@ impl ThreadSession {
                     let changed = crate::invariants::changes(&root, base)
                         .map_err(|err| log::warn!("invariants: {err:#}"))
                         .ok()?;
-                    let (checked, broken) = crate::invariants::check(&root, &invariants, &changed);
+                    let (checked, broken) =
+                        crate::invariants::check(&root, &invariants, &changed, &cancel);
                     (!checked.is_empty() || !edited.is_empty()).then_some((checked, broken, edited))
                 })
                 .flatten();
+            // Stopped while an invariant's command ran: what it found is
+            // left out, and the checks don't start.
+            if cancel.load(Ordering::Relaxed) {
+                return (None, None);
+            }
             if held
                 .as_ref()
                 .is_some_and(|(_, broken, _)| !broken.is_empty())
