@@ -18,8 +18,12 @@
                 <a href="#changes-tab">The Changes tab</a>
                 <a href="#scopes">The scope menu is the review tool</a>
                 <a href="#diffs">Reading a diff</a>
+                <a href="#ask-why">Asking the agent that wrote the line</a>
                 <a href="#committing">Committing</a>
+                <a href="#merge-conflicts">Conflicts, resolved knowing why</a>
                 <a href="#pull-requests">Pull requests</a>
+                <a href="#what-a-branch-does">What the branch does, one instruction at a time</a>
+                <a href="#against-main">Against main, before the merge</a>
                 <a href="#inbox">The review inbox</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
@@ -159,6 +163,29 @@
                     explaining where it is, and sends them as one message.
                 </p>
 
+                <h2 id="ask-why">Asking the agent that wrote the line</h2>
+                <p>
+                    Workspace remembers which agent wrote which line. When an agent
+                    wrote the line Freddy clicked, <strong>Ask why</strong> asks that
+                    agent about it, in a read-only side chat with the same agent and
+                    model, picked up where the turn that wrote it ended. It has that
+                    thread's conversation up to the end of that turn and nothing that
+                    came after, so it answers from what it knew and decided then,
+                    and it sees the code as it is now, so it can say whether it would
+                    do it differently today.
+                </p>
+                <p>
+                    The same record shows what nobody has read. A file with lines
+                    agents wrote and no one has looked at says so in the file list
+                    (<em>3 unread</em>), each such line has a dot instead of
+                    <code>+</code>, and <strong>Mark as read</strong> clears them.
+                    Before a commit, a line above the message box says how many unread
+                    lines it holds: a reminder, not a block. And when a turn takes
+                    out lines an agent wrote for another instruction, a card after the
+                    turn says so, with <strong>Ask the author</strong>: a guard
+                    condition quietly dropped in a cleanup shows up there.
+                </p>
+
                 <h2 id="committing">Committing</h2>
                 <ul>
                     <li>
@@ -206,6 +233,17 @@
                     requests</strong>.
                 </p>
 
+                <h2 id="merge-conflicts">Conflicts, resolved knowing why</h2>
+                <p>
+                    When a merge or a pull leaves conflicts, a bar over the files says
+                    how many. <strong>Resolve, knowing why</strong> puts a message for
+                    the agent in the thread's message box: each conflict with both
+                    sides, and for each side the instruction that had an agent write
+                    those lines. The agent then resolves it so that what both sides
+                    were asked to do still holds, instead of picking one block of text.
+                    Freddy reads it, adds to it if he likes, and sends it.
+                </p>
+
                 <h2 id="pull-requests">Pull requests</h2>
                 <p>
                     The <strong>PR</strong> tab works with GitHub through the
@@ -240,6 +278,50 @@
                     the agent's next task.
                 </p>
 
+                <h2 id="what-a-branch-does">What the branch does, one instruction at a time</h2>
+                <p>
+                    Below the form, the tab shows what the branch adds compared with
+                    <code>main</code>, grouped by the instruction behind it: the
+                    message, its thread and agent, how many lines in which files,
+                    whether the checks passed after that turn, what it cost and how
+                    many of its lines nobody has read. Lines no agent wrote come
+                    last. It needs only Git, so it shows also without a GitHub
+                    remote. <strong>From instructions</strong> writes the pull
+                    request's title and description from it, without a model.
+                </p>
+                <ul>
+                    <li>
+                        <strong>Review step by step</strong> goes through the branch
+                        one instruction at a time, oldest first: what was asked, what
+                        the agent said at the end of that turn, and the lines it wrote.
+                        <strong>Mark as read and next</strong> moves on.
+                    </li>
+                    <li>
+                        <strong>Restack by instruction</strong> rewrites the branch as
+                        one commit per instruction, in the order they were asked, so
+                        however the agent committed along the way, the branch reads as
+                        the story of what was asked. A dialog shows the new commits
+                        first, the files stay exactly as they are, and <strong>Put the
+                        old commits back</strong> undoes it. A branch already pushed
+                        needs a force push afterwards; Workspace does not push for you.
+                    </li>
+                </ul>
+
+                <h2 id="against-main">Against main, before the merge</h2>
+                <p>
+                    A branch can merge with <code>main</code> without a single Git
+                    conflict and still break, when <code>main</code> changed something
+                    its code relies on. At the top of the tab, Workspace fetches
+                    <code>origin/main</code>, merges the folder as it is with it inside
+                    Git's object store, so Freddy's folder, index and branch are not
+                    touched, and when the merge is clean runs the project's checks on
+                    it in a temporary copy. It says <strong>Up to date with
+                    origin/main</strong>, <strong>Green against origin/main (+14
+                    commits)</strong>, that it merges cleanly but the checks fail, or
+                    which files conflict; for the last two, <strong>Ask the agent to
+                    fix it now</strong> does so while the agent still knows the change.
+                </p>
+
                 <h2 id="inbox">The review inbox</h2>
                 <p>
                     <code>&#8679;&#8984;R</code> (or the pull request button at the
@@ -258,6 +340,15 @@
                     </li>
                     <li><strong>Open on GitHub</strong> opens it in the browser.</li>
                 </ul>
+                <p>
+                    When a thread reviewed a pull request, Workspace follows it: every
+                    five minutes it asks GitHub whether the author pushed since the
+                    review or asked for one again. Then a card in the review thread
+                    says so, such as <em>PR #463: 2 new commits since your review,
+                    review requested again</em>, and <strong>Review the
+                    changes</strong> gives the agent only what changed since the commit
+                    it reviewed, with the earlier comments and the replies to them.
+                </p>
                 <div class="callout">
                     <strong>Someone else wrote that text.</strong> The text of pull
                     requests and issues is written by other people. Workspace tells
@@ -281,6 +372,9 @@
                     <li>How commit messages and pull request titles follow Conventional Commits, and how to turn that off</li>
                     <li>How to open, merge and follow up a pull request without leaving the window</li>
                     <li>What the review inbox does and why pull request text is treated as reference</li>
+                    <li>How Ask why asks the agent that wrote a line, and how unread lines show</li>
+                    <li>What a branch does, step-by-step review, restacking by instruction, and trying the branch against main</li>
+                    <li>How conflicts are resolved knowing why, and how a reviewed pull request is followed</li>
                 </ul>
 
                 <div class="callout callout--success">

@@ -139,6 +139,18 @@
                     caller's own thread; other clients pass a <code>thread_id</code>.
                 </p>
 
+                <h3 id="follow-ups">An agent that comes back later</h3>
+                <p>
+                    With the gateway on, an agent can come back to its own thread later,
+                    to check that a deploy finished or a CI run passed, instead of
+                    asking Freddy to remind it. It schedules a follow-up with a message
+                    to itself, and at that time the message is sent to the thread as a
+                    new turn. The thread says when the agent will come back, the
+                    follow-up is listed in Automations as <em>Follow-up: &hellip;</em>,
+                    and a thread can have at most three waiting, each between 5 minutes
+                    and 7 days ahead.
+                </p>
+
                 <h2 id="permissions">What an agent may do on its own</h2>
                 <ul>
                     <li>
@@ -226,6 +238,7 @@
                     <li>What an agent is asked about before it changes another thread, and what it is not asked about</li>
                     <li>How to connect Claude Desktop, Codex or Claude Code, and why to start read-only</li>
                     <li>How to read the audit log</li>
+                    <li>How an agent schedules a follow-up in its own thread</li>
                 </ul>
 
                 <div class="callout callout--success">

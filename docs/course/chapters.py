@@ -196,7 +196,7 @@ CHAPTERS = [
                     </li>
                     <li>
                         The <strong>center</strong>: the open threads as tabs. The
-                        task board, automations, the review inbox and usage
+                        task board, automations, the review inbox, thread search and usage
                         statistics open here as well.
                     </li>
                     <li>
@@ -766,18 +766,60 @@ CHAPTERS = [
                 <h2 id="plans">Plans</h2>
                 <p>
                     In <em>Plan only</em> mode, Claude Code presents its plan as a
-                    card with three answers:
+                    card:
                 </p>
                 <ul>
                     <li><strong>Approve, accept edits:</strong> carry out the plan; edits do not need approval.</li>
                     <li><strong>Approve, ask for edits:</strong> carry out the plan, asking before each edit.</li>
                     <li><strong>Keep planning:</strong> stay in plan mode and keep refining.</li>
+                    <li><strong>Cross-examine &#9662;:</strong> have another agent check the plan first.</li>
                 </ul>
                 <p>
                     Freddy's pattern, and a good default: ask for the plan first,
                     read it, and approve it as <em>ask for edits</em> the first
                     time a kind of task comes up. Once the plan has been right a few
                     times, <em>accept edits</em> stops being a leap.
+                </p>
+
+                <h2 id="cross-examine">A second agent reads the plan first</h2>
+                <p>
+                    The cheapest time to disagree is before any code is written.
+                    <strong>Cross-examine &#9662;</strong> on a plan waiting for
+                    approval picks another agent, Codex against Claude Code, say. It
+                    gets the request, the plan and what Workspace knows about the
+                    names in them, works in a read-only side chat, and is asked for
+                    concrete objections only, checked in the code: callers of what
+                    the plan changes that it misses, cases it does not handle, code
+                    it should reuse, a clearly simpler way.
+                </p>
+                <p>
+                    Its answer comes back under the plan as <em>Codex objects to the
+                    plan</em>, one point each with the evidence. Freddy takes or keeps
+                    each point, and <strong>Revise the plan</strong> sends the
+                    planning agent back with the points he took. <strong>Settings
+                    &rarr; After each turn &rarr; Cross-examine every plan
+                    with</strong> does it for every plan as it is presented.
+                </p>
+
+                <h2 id="hold-to-the-plan">Holding the turn to the plan</h2>
+                <p>
+                    An approved plan says which files it will change, and an agent
+                    halfway through a task sometimes changes others. With
+                    <strong>Settings &rarr; After each turn &rarr; Hold turns to the
+                    approved plan</strong>, the plan fences in what its message may
+                    change. After each of the message's turns, files the plan does
+                    not cover appear on an <strong>Outside the plan</strong> card,
+                    and the checks wait for Freddy: <strong>Put back</strong> puts
+                    them back as they were before the message, and the agent hears
+                    of it; <strong>Allow</strong> keeps the changes, and those files
+                    count as part of the plan from then on.
+                </p>
+                <p>
+                    A plan covers a file it names, every file in a folder it names,
+                    the lock file next to a manifest it covers, and tests named after
+                    a file it names, such as <code>tests/Unit/CartTotalTest.php</code>
+                    with <code>CartTotal.php</code>. A plan that names no files fences
+                    nothing, and the fence holds until his next message of his own.
                 </p>
 
                 <h2 id="message-actions">Message actions</h2>
@@ -808,9 +850,10 @@ CHAPTERS = [
                 <p>
                     Restore is not magic and it is not <code>git stash</code>.
                     Before every turn, Workspace saves a snapshot of the thread's
-                    folder, as long as it is a Git repository. The snapshot is
-                    stored as a hidden Git reference and does not touch your branch,
-                    index or stash. Snapshots make <strong>Restore files</strong>
+                    folder, as long as it is a Git repository, and another when the
+                    turn ends. Snapshots are stored as hidden Git references and do
+                    not touch your branch, index or stash. They make <strong>Restore
+                    files</strong> and <strong>Undo this instruction</strong>
                     possible and let the Changes tab show what <em>one turn</em>
                     changed (chapter 5). Deleting a thread deletes its snapshots.
                 </p>
@@ -837,8 +880,22 @@ CHAPTERS = [
                     database back too, so data and migrations the agent changed are
                     undone with the code. The latest 10 database snapshots per
                     thread are kept; turn this off in
-                    <strong>Settings &rarr; Agents &amp; MCP &rarr; Database in
-                    checkpoints</strong>.
+                    <strong>Settings &rarr; Agents &amp; MCP &rarr; Grove &rarr;
+                    Database in checkpoints</strong>.
+                </p>
+
+                <h2 id="undo-an-instruction">Undoing one instruction, not everything after it</h2>
+                <p>
+                    <strong>Restore files</strong> takes the whole folder back to
+                    before a message, and with it everything that came after.
+                    <strong>Undo this instruction</strong>, the arrow next to it on
+                    Freddy's message, takes back only what that message changed:
+                    what its turn and the automatic fixes after it changed is undone,
+                    while what came after it stays, also in the same files, as long
+                    as the changes do not touch the same lines. A file that changed
+                    again in ways that do not merge is left as it is and listed, with
+                    <strong>Ask the agent to finish</strong>. <strong>Put it
+                    back</strong> brings the undone changes back.
                 </p>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> in a throwaway thread, ask the agent to
@@ -855,6 +912,8 @@ CHAPTERS = [
             "How plan cards work and a safe pattern for approving them",
             "How to restore files to before a message, and what the restore does not undo",
             "How checkpoints are stored, and the two limits: files only, and a Git repository",
+            "How a second agent cross-examines a plan, and how Scope Fence holds a turn to it",
+            "How Undo this instruction takes back one message's changes and keeps what came after",
         ],
         "next": "you review the changes properly: the Changes tab, scopes, committing, and pull requests.",
     },
@@ -988,6 +1047,29 @@ CHAPTERS = [
                     explaining where it is, and sends them as one message.
                 </p>
 
+                <h2 id="ask-why">Asking the agent that wrote the line</h2>
+                <p>
+                    Workspace remembers which agent wrote which line. When an agent
+                    wrote the line Freddy clicked, <strong>Ask why</strong> asks that
+                    agent about it, in a read-only side chat with the same agent and
+                    model, picked up where the turn that wrote it ended. It has that
+                    thread's conversation up to the end of that turn and nothing that
+                    came after, so it answers from what it knew and decided then,
+                    and it sees the code as it is now, so it can say whether it would
+                    do it differently today.
+                </p>
+                <p>
+                    The same record shows what nobody has read. A file with lines
+                    agents wrote and no one has looked at says so in the file list
+                    (<em>3 unread</em>), each such line has a dot instead of
+                    <code>+</code>, and <strong>Mark as read</strong> clears them.
+                    Before a commit, a line above the message box says how many unread
+                    lines it holds: a reminder, not a block. And when a turn takes
+                    out lines an agent wrote for another instruction, a card after the
+                    turn says so, with <strong>Ask the author</strong>: a guard
+                    condition quietly dropped in a cleanup shows up there.
+                </p>
+
                 <h2 id="committing">Committing</h2>
                 <ul>
                     <li>
@@ -1035,6 +1117,17 @@ CHAPTERS = [
                     requests</strong>.
                 </p>
 
+                <h2 id="merge-conflicts">Conflicts, resolved knowing why</h2>
+                <p>
+                    When a merge or a pull leaves conflicts, a bar over the files says
+                    how many. <strong>Resolve, knowing why</strong> puts a message for
+                    the agent in the thread's message box: each conflict with both
+                    sides, and for each side the instruction that had an agent write
+                    those lines. The agent then resolves it so that what both sides
+                    were asked to do still holds, instead of picking one block of text.
+                    Freddy reads it, adds to it if he likes, and sends it.
+                </p>
+
                 <h2 id="pull-requests">Pull requests</h2>
                 <p>
                     The <strong>PR</strong> tab works with GitHub through the
@@ -1069,6 +1162,50 @@ CHAPTERS = [
                     the agent's next task.
                 </p>
 
+                <h2 id="what-a-branch-does">What the branch does, one instruction at a time</h2>
+                <p>
+                    Below the form, the tab shows what the branch adds compared with
+                    <code>main</code>, grouped by the instruction behind it: the
+                    message, its thread and agent, how many lines in which files,
+                    whether the checks passed after that turn, what it cost and how
+                    many of its lines nobody has read. Lines no agent wrote come
+                    last. It needs only Git, so it shows also without a GitHub
+                    remote. <strong>From instructions</strong> writes the pull
+                    request's title and description from it, without a model.
+                </p>
+                <ul>
+                    <li>
+                        <strong>Review step by step</strong> goes through the branch
+                        one instruction at a time, oldest first: what was asked, what
+                        the agent said at the end of that turn, and the lines it wrote.
+                        <strong>Mark as read and next</strong> moves on.
+                    </li>
+                    <li>
+                        <strong>Restack by instruction</strong> rewrites the branch as
+                        one commit per instruction, in the order they were asked, so
+                        however the agent committed along the way, the branch reads as
+                        the story of what was asked. A dialog shows the new commits
+                        first, the files stay exactly as they are, and <strong>Put the
+                        old commits back</strong> undoes it. A branch already pushed
+                        needs a force push afterwards; Workspace does not push for you.
+                    </li>
+                </ul>
+
+                <h2 id="against-main">Against main, before the merge</h2>
+                <p>
+                    A branch can merge with <code>main</code> without a single Git
+                    conflict and still break, when <code>main</code> changed something
+                    its code relies on. At the top of the tab, Workspace fetches
+                    <code>origin/main</code>, merges the folder as it is with it inside
+                    Git's object store, so Freddy's folder, index and branch are not
+                    touched, and when the merge is clean runs the project's checks on
+                    it in a temporary copy. It says <strong>Up to date with
+                    origin/main</strong>, <strong>Green against origin/main (+14
+                    commits)</strong>, that it merges cleanly but the checks fail, or
+                    which files conflict; for the last two, <strong>Ask the agent to
+                    fix it now</strong> does so while the agent still knows the change.
+                </p>
+
                 <h2 id="inbox">The review inbox</h2>
                 <p>
                     <code>&#8679;&#8984;R</code> (or the pull request button at the
@@ -1087,6 +1224,15 @@ CHAPTERS = [
                     </li>
                     <li><strong>Open on GitHub</strong> opens it in the browser.</li>
                 </ul>
+                <p>
+                    When a thread reviewed a pull request, Workspace follows it: every
+                    five minutes it asks GitHub whether the author pushed since the
+                    review or asked for one again. Then a card in the review thread
+                    says so, such as <em>PR #463: 2 new commits since your review,
+                    review requested again</em>, and <strong>Review the
+                    changes</strong> gives the agent only what changed since the commit
+                    it reviewed, with the earlier comments and the replies to them.
+                </p>
                 <div class="callout">
                     <strong>Someone else wrote that text.</strong> The text of pull
                     requests and issues is written by other people. Workspace tells
@@ -1109,6 +1255,9 @@ CHAPTERS = [
             "How commit messages and pull request titles follow Conventional Commits, and how to turn that off",
             "How to open, merge and follow up a pull request without leaving the window",
             "What the review inbox does and why pull request text is treated as reference",
+            "How Ask why asks the agent that wrote a line, and how unread lines show",
+            "What a branch does, step-by-step review, restacking by instruction, and trying the branch against main",
+            "How conflicts are resolved knowing why, and how a reviewed pull request is followed",
         ],
         "next": "you run several threads in one project: the sidebar, pinning, archiving, forks, handoff and side chat.",
     },
@@ -1244,14 +1393,29 @@ CHAPTERS = [
                     another.
                 </p>
 
+                <h2 id="side-by-side">Agents that know about each other</h2>
+                <p>
+                    When several threads work in the same repository, in the same
+                    folder or in worktrees of it, Workspace keeps track of what each
+                    agent changes: each file an agent edits and the functions and
+                    classes the edit sits in. When two threads change the same file,
+                    both get a note naming the other thread, its agent and the
+                    functions both changed, and whether they share a folder or will
+                    meet when the branches are merged. Every message to an agent
+                    starts with a short list of what the others changed lately, and
+                    it is asked to stay out of that code unless the task needs it, and
+                    to say so if it does. It is advisory: nothing is locked.
+                </p>
+
                 <h2 id="side-chats">Side chats: the question that would derail</h2>
                 <p>
                     A side chat (<code>&#8997;&#8984;S</code>) is a quick
                     conversation that branches from the current thread. Use it to ask
                     about something without derailing the main thread. It starts
-                    with the same agent, model and folder, and for Claude Code,
-                    Codex, Elyra and Pi it also starts from the main thread's
-                    conversation so far. It opens in the <strong>Side chat</strong>
+                    with the same agent, model and folder, and from the main
+                    thread's conversation so far: Claude Code, Codex, Elyra and Pi
+                    branch their own session, and other agents get the conversation
+                    along with the first message. It opens in the <strong>Side chat</strong>
                     tab of the tools panel and is not listed in the sidebar. Its
                     header has buttons to start another, to put the last reply in
                     the thread's message box (to pass an answer on), to open it as an
@@ -1329,6 +1493,7 @@ CHAPTERS = [
             "What a side chat is for, and that it cleans itself up",
             "The difference between Fork, Continue with and Second opinion from",
             "How to import sessions you ran outside Workspace, and how to export a thread",
+            "How agents in the same repository are told what the others changed",
         ],
         "next": "you give each thread its own copy of the project, so they can edit the same files at once, and let several agents race on one task.",
     },
@@ -1429,7 +1594,7 @@ CHAPTERS = [
                     </li>
                     <li>
                         Turn this off in <strong>Settings &rarr; Agents &amp; MCP
-                        &rarr; Grove runs worktrees</strong>.
+                        &rarr; Grove &rarr; Grove runs worktrees</strong>.
                     </li>
                 </ul>
 
@@ -1484,6 +1649,36 @@ CHAPTERS = [
                     otherwise debate, or a bug the first agent could not fix. For a
                     rename, one agent is the right number.
                 </div>
+
+                <h2 id="red-vs-blue">Red vs. Blue: tests and code from two agents</h2>
+                <p>
+                    When one agent writes both the code and its tests, the tests tend
+                    to share the code's blind spots. <strong>Red vs.
+                    Blue&hellip;</strong> in the command palette splits them: Freddy
+                    writes the requirement and picks which agent writes the tests
+                    (Red) and which the code (Blue). The project needs a check
+                    command.
+                </p>
+                <ol>
+                    <li>
+                        <strong>Red writes the tests</strong>, in a new worktree. They
+                        must fail against the current code, or they pin down nothing
+                        new and go back to Red.
+                    </li>
+                    <li>
+                        <strong>Blue writes the code</strong> with Red's tests locked: a
+                        locked test Blue changed is put back, and Blue is told to make
+                        the code pass it as it is. When Blue is sure a test contradicts
+                        the requirement it can challenge it, at most three times, and
+                        Red fixes the test or says why it stands.
+                    </li>
+                    <li>
+                        <strong>The duel is won</strong> when Blue's code passes Red's
+                        tests and the checks are green. Then Red's tests are tested
+                        (chapter 9), and small changes that get through go back to Red
+                        for one more round.
+                    </li>
+                </ol>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> pick a small, well-defined task. Start
                     it as a best of N with two agents. Compare, read the
@@ -1498,6 +1693,7 @@ CHAPTERS = [
             "How Manage Worktrees and Delete with worktree keep the disk tidy",
             "How Grove gives each worktree its own database and address",
             "How best of N works, how the recommendation is ordered, and what Use this one really does",
+            "How Red vs. Blue splits the tests and the code between two agents",
         ],
         "next": "you teach every thread what the project is: the Context tab, recaps, project instructions, MCP servers and skills.",
     },
@@ -1590,7 +1786,8 @@ CHAPTERS = [
                     <li>
                         <strong>Add to AGENTS.md</strong> puts it under <em>Learned
                         rules</em> in the repository's <code>AGENTS.md</code> (or
-                        <code>CLAUDE.md</code>, when that is what the project has),
+                        <code>CLAUDE.md</code> or <code>GEMINI.md</code>, when that is
+                        what the project has),
                         so every agent and your team get it. Commit it with your
                         changes.
                     </li>
@@ -1598,12 +1795,55 @@ CHAPTERS = [
                         <strong>Add to project instructions</strong> keeps it in
                         Workspace only.
                     </li>
+                    <li>
+                        <strong>Save as check</strong> asks the agent to turn it into
+                        an invariant (below), when a pattern or a short command can
+                        catch a mistake against it.
+                    </li>
                     <li><strong>Dismiss</strong> drops it.</li>
                 </ul>
                 <p>
                     The choice between the first two is a choice about who the rule
                     is for. A convention the whole team follows belongs in the
                     repository. A preference of your own belongs in Workspace.
+                </p>
+                <p>
+                    Rules name files, folders and code. When what a rule names is gone
+                    from the repository, the Context tab lists it under <em>Rules that
+                    may be stale</em>, with what is gone: agents read rules on every
+                    turn, so a stale one misleads them and costs context.
+                    <strong>Remove</strong> takes its line out of the file. In a
+                    project with Laravel Boost's project rules, a learned rule goes to
+                    <code>.ai/rules</code> instead, to the file for the area it applies
+                    to, so there is one rule book whichever tool wrote the rule.
+                </p>
+
+                <h3 id="invariants">Invariants: rules that get checked</h3>
+                <p>
+                    A rule in <code>AGENTS.md</code> is read, and sometimes forgotten;
+                    an invariant is checked. The hardest mistakes are the ones left out
+                    of new files: a new API route without the tenant scope Freddy asked
+                    for last week. An invariant is a JSON file in the repository's
+                    <code>.elyra/invariants</code>, so his team has it too:
+                </p>
+                <pre><code>{
+  "name": "API controllers scope queries to the tenant",
+  "paths": "app/Http/Controllers/Api/**/*.php",
+  "require": "tenant_id",
+  "forbid": "\\bdd\\(",
+  "why": "Customers must never see another tenant's orders."
+}</code></pre>
+                <p>
+                    <code>require</code> is a regular expression each of those files
+                    must match, <code>forbid</code> one no line a turn
+                    <em>adds</em> may match, and <code>command</code> a shell command
+                    that must succeed, under a minute. After every turn that changed
+                    files, the invariants covering them are checked, in milliseconds
+                    and without a model, before the checks of chapter 9: <em>2
+                    invariants held</em>, or <em>Invariant broken</em> with each file
+                    and line, which goes back to the agent with the rule and why it
+                    matters. Agents are told the invariants from the start, and a turn
+                    that edits one to get past it is still checked against the old one.
                 </p>
 
                 <h2 id="shared">One setup for every agent</h2>
@@ -1624,12 +1864,12 @@ CHAPTERS = [
                     </li>
                     <li>
                         <strong>Skills</strong> in
-                        <code>.claude/skills/&lt;name&gt;/SKILL.md</code> and
-                        <code>.agents/skills/&hellip;</code>, in the project and in
-                        your home folder. The other agents get a list of them (name,
-                        description, path) and read a skill's <code>SKILL.md</code>
-                        when a task matches it. ACP agents do not take extra
-                        instructions, so they do not get the list.
+                        <code>.claude/skills/&lt;name&gt;/SKILL.md</code>,
+                        <code>.agents/skills/&hellip;</code> and
+                        <code>.gemini/skills/&hellip;</code>, in the project and in
+                        your home folder. Each agent gets a list (name, description,
+                        path) of the skills it does not find itself, and reads a
+                        skill's <code>SKILL.md</code> when a task matches it.
                     </li>
                 </ul>
                 <div class="callout">
@@ -1637,11 +1877,27 @@ CHAPTERS = [
                     it.</strong> The <code>.mcp.json</code> file comes with the
                     repository, and its commands run on your Mac. So they are only
                     passed on after you press <strong>Allow for every agent</strong>.
-                    If the file changes, allow it again. <strong>Stop sharing</strong>
+                    When the file changes, the servers that stayed the same are still
+                    shared, and new or changed ones are marked and wait until you allow
+                    the file again. <strong>Stop sharing</strong>
                     takes it back, and agents get the change from their next
                     message. Read a repository's <code>.mcp.json</code> before you
                     allow it; you are agreeing to run what it says.
                 </div>
+
+                <h3 id="laravel-boost">Laravel Boost</h3>
+                <p>
+                    In a Laravel project, the Context tab says whether Laravel Boost
+                    is set up, and once its MCP server is in <code>.mcp.json</code>
+                    every agent gets Boost's tools (the app's database schema, its logs
+                    and errors, the Laravel docs for your versions), its guidelines and
+                    its skills. A new worktree gets what Git leaves out copied from the
+                    project folder, <code>.env</code> and <code>vendor/</code> among
+                    them, so <code>php artisan</code> works there too. And when the app
+                    logs an error, the thread working in that folder shows it above the
+                    message box with the line in the app's own code it failed on and
+                    the thread that wrote that line, with <strong>Ask why</strong>.
+                </p>
 
                 <h2 id="local-servers">Local servers</h2>
                 <p>
@@ -1679,6 +1935,8 @@ CHAPTERS = [
             "How project instructions work, and which agents support them",
             "How a correction becomes a rule, and the difference between AGENTS.md and project instructions",
             "How .mcp.json and skills are shared with every agent, and why you must allow it first",
+            "How rules that may be stale are found, and how invariants check a rule after every turn",
+            "What Laravel Boost gives every agent",
         ],
         "next": "you give an agent a goal, a budget, and a check command, so that done means green.",
     },
@@ -1808,7 +2066,7 @@ CHAPTERS = [
                         <strong>When they fail</strong>, the end of the output goes
                         back to the agent to fix (<em>Sent the failures to the
                         agent</em>), and the checks run again. After <strong>Settings
-                        &rarr; Agents &amp; MCP &rarr; Automatic fixes when checks
+                        &rarr; After each turn &rarr; Automatic fixes when checks
                         fail</strong> (2 by default) the thread stops, marked failed,
                         and you are told. <code>0</code> only reports the failure. No
                         automatic fix is sent when you have queued a message or the
@@ -1822,7 +2080,7 @@ CHAPTERS = [
                         thread goes back to its own model afterwards. With no
                         escalation model set, only the effort goes up.
                     </li>
-                    <li><strong>Stop</strong> stops the checks too. A check is stopped after 20 minutes.</li>
+                    <li><strong>Stop</strong> stops the checks too, the invariants' commands included (chapter 8). A check is stopped after 20 minutes.</li>
                     <li>
                         Notifications, F&eacute;lagi reports and
                         <code>wait_for_thread</code> wait for the checks, so
@@ -1848,6 +2106,64 @@ CHAPTERS = [
                     (chapter 5); they make sure the review starts at something that
                     runs.
                 </div>
+
+                <h2 id="test-the-tests">Testing the tests</h2>
+                <p>
+                    Green checks say the code passes the tests, not that the tests
+                    would notice if it were wrong. Agents often write tests for the
+                    happy path only. So once the checks pass after a turn, Workspace
+                    tests the tests, without asking a model: it finds the conditions
+                    in the lines the instruction added and picks up to four small
+                    changes, such as a flipped comparison, <code>&amp;&amp;</code>
+                    for <code>||</code> or a dropped <code>!</code>, and runs the
+                    check command with each in turn, in a temporary copy of the
+                    folder.
+                </p>
+                <p>
+                    <em>The tests caught all 4 changes</em>, or <em>The tests missed
+                    1 of 4 changes</em> with the line and the change that got through,
+                    and <strong>Ask for tests</strong> has the agent add tests that fail
+                    with those changes, without changing the code. The lines that got
+                    through are marked in Changes too, with <strong>Ask for a
+                    test</strong>. It runs only when the checks took at most 30
+                    seconds, since they run once per change, and <strong>Settings
+                    &rarr; After each turn &rarr; Test the tests after green
+                    checks</strong> sets how many changes are tried, 0 turning it off.
+                </p>
+
+                <h2 id="in-circles">When an agent goes in circles</h2>
+                <p>
+                    Some turns never get to the checks: the agent runs the same failing
+                    command again and again, and the turn burns context and money.
+                    Workspace watches the turn's tool calls, without a model, for the
+                    same call failing the same way three times, or six in a row failing
+                    with nothing working in between. Then <em>The agent is going in
+                    circles</em> appears with the reason and the end of the last
+                    failure: <strong>Start over</strong> puts the files back to how they
+                    were before the turn and sends the agent at the same request again,
+                    with what went wrong and the escalation model; <strong>Stop</strong>
+                    and <strong>Let it run</strong> do what they say.
+                </p>
+
+                <h2 id="who-broke-it">Who broke it?</h2>
+                <p>
+                    When the checks fail, the problem may come from earlier than the
+                    last turn: another thread, another agent, a turn hours ago.
+                    <strong>Who broke it?</strong> on a <strong>Checks failed</strong>
+                    card runs the check against the snapshots taken before each turn,
+                    in a temporary copy, halving the range until it finds the turn after
+                    which the checks fail; thirty turns take about seven runs. A card
+                    names the message behind that turn, its thread and agent, with
+                    <strong>Send the failure there</strong>. Freddy's working folder is
+                    not touched.
+                </p>
+                <p>
+                    And when a message carried an error, such as one the Laravel app
+                    logged, the thread offers <strong>Keep as test</strong> after the
+                    turn: the agent turns it into a regression test, and Workspace
+                    checks that the test passes with the fix and fails with the folder
+                    as it was before it, so it would catch the error coming back.
+                </p>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> set a check command for a project and
                     <strong>Run now</strong>. Then give a thread a small task that
@@ -1863,6 +2179,8 @@ CHAPTERS = [
             "How the check command runs after each turn, and what happens when it fails",
             "How the stronger second fix uses the escalation model",
             "Why a finished notification means the checks passed",
+            "How Test the tests finds the conditions no test guards",
+            "What happens when an agent goes in circles, and how Who broke it? finds the turn that made the checks fail",
         ],
         "next": "you give the agent a browser: what it can see, what it can click, and how a flow it tried becomes a journey that is replayed like a test.",
     },
@@ -2083,11 +2401,32 @@ CHAPTERS = [
                     when they fail. Freddy saves the search flow once and stops
                     re-testing it by hand.
                 </p>
+                <h2 id="layout-and-queries">The layout and the queries, measured on every step</h2>
+                <p>
+                    A journey checks that a flow works, not that it still looks right,
+                    so after every step the replay also measures the page's layout,
+                    without a model, at a desktop's width and at a phone's, 390 pixels:
+                    the page wider than the window, buttons, links and fields partly
+                    outside it or covering each other, and text cut off. The first
+                    replay saves how the journey's pages look, in
+                    <code>.elyra/journeys/layout/</code>; later replays report only
+                    problems the pages did not have, <em>Journey layout changed</em>,
+                    which go back to the agent like a broken step. <strong>Accept this
+                    layout</strong> is for a change that was meant.
+                </p>
+                <p>
+                    In an app Grove runs, the replay also counts each step's database
+                    queries. A step whose queries at least doubled, and by at least 20,
+                    fails the journey with <em>Journey queries jumped</em> and the query
+                    repeated most, and the agent is told what an N+1 query is and to
+                    load the relation up front.
+                </p>
                 <div class="callout">
                     <strong>Be honest about what a journey proves.</strong> It replays
-                    the clicks and checks what you said must be on the page. It does not
-                    judge whether the page looks right; that is still your eyes, which
-                    is why the before-and-after pictures exist.
+                    the clicks, checks what you said must be on the page, and measures
+                    the layout and the queries for what got worse. It does not judge
+                    whether the page looks right; that is still your eyes, which is why
+                    the before-and-after pictures exist.
                 </div>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> open your dev server in the Browser tab,
@@ -2103,6 +2442,7 @@ CHAPTERS = [
             "How the before and after pictures work, and when they do not",
             "What agents can do in the browser, and the guard rails: asked first, local pages only, no passwords or scripts",
             "How a flow becomes a journey, and how it is replayed after each turn",
+            "How the layout guard and the query guard measure every step of a journey",
         ],
         "next": "you use the rest of the tools panel: files, search, the editor and the terminal.",
     },
@@ -2142,7 +2482,8 @@ CHAPTERS = [
                     <li>
                         <strong>Threads</strong> by title. With no search text, your
                         eight most recent threads are listed. From three characters,
-                        matching <strong>message text</strong> is searched too.
+                        the threads' <strong>conversations</strong> are searched too,
+                        best match first, with an excerpt.
                     </li>
                     <li><strong>Commands:</strong> every action in the app, with its shortcut.</li>
                     <li><strong>New thread in&hellip;:</strong> start a thread in a project.</li>
@@ -2153,9 +2494,9 @@ CHAPTERS = [
                     <code>&#8963;N</code> / <code>&#8963;P</code>) to move,
                     <code>Enter</code> to pick, <code>Escape</code> or a click outside
                     to close. Matching is fuzzy: <code>nwthr</code> finds <em>New
-                    thread</em>. Searching message text is the one to remember. Freddy
-                    can no longer say which thread it was, but he remembers a word the
-                    agent used.
+                    thread</em>. Searching the conversations is the one to remember.
+                    Freddy can no longer say which thread it was, but he remembers a
+                    word the agent used.
                 </p>
                 <p>
                     <strong>Find a file</strong> (<code>&#8984;P</code>) lists the
@@ -2167,6 +2508,28 @@ CHAPTERS = [
                     line. The search is case-insensitive unless your text contains a
                     capital letter, and it skips binary files, files over 2 MB and
                     anything ignored by <code>.gitignore</code>.
+                </p>
+                <p>
+                    <strong>Go to symbol</strong> (<code>&#8984;T</code>) finds a
+                    function, method, class, type or module by name and opens its file
+                    at that line, fuzzily, so <code>updtot</code> finds
+                    <code>update_totals</code>. It reads the same symbol index the
+                    agents use, Vue and Svelte components and Laravel's Blade views included.
+                </p>
+
+                <h2 id="search-threads">Searching every thread (&#8997;&#8984;F)</h2>
+                <p>
+                    Six weeks in, the answer to most questions is in a thread Freddy
+                    had before. <strong>Search threads</strong> searches every thread
+                    at once: his messages, the agents' replies, their tool calls and
+                    the start of what the tools printed. Each word must occur and
+                    matches the start of a word, so <code>deploy</code> finds
+                    <em>deployment</em>; double quotes make a phrase. Hits are grouped
+                    by thread, best match first, each marked <strong>You</strong>,
+                    <strong>Agent</strong>, <strong>Tool</strong> or
+                    <strong>Output</strong>, and a click opens the thread at that
+                    entry. Agents can search the same way, so a new thread can find how
+                    an old one solved the same error.
                 </p>
 
                 <h2 id="files-tab">The Files tab</h2>
@@ -2291,6 +2654,7 @@ CHAPTERS = [
             "How the Files tab handles an agent changing a file you have open",
             "That every thread has terminals that start in the thread's own folder",
             "How to send a piece of terminal output to the agent",
+            "Go to symbol (⌘T), and searching every thread with ⌥⌘F",
         ],
         "next": "you set the agents to work on a schedule, and run a task board from the sidebar.",
     },
@@ -2328,8 +2692,10 @@ CHAPTERS = [
 
                 <h2 id="automations">Automations</h2>
                 <p>
-                    An automation sends a prompt to an agent on a schedule: nightly
-                    test runs, dependency updates, a weekly summary of open issues.
+                    An automation sends a prompt to an agent on a schedule (nightly
+                    test runs, dependency updates, a weekly summary of open issues)
+                    or when something happens: CI fails, someone comments on Freddy's
+                    pull request, an issue is opened, the app logs an error.
                     Open <strong>Automations</strong> with <code>&#8997;&#8984;A</code>
                     or the calendar button at the top of the sidebar.
                 </p>
@@ -2421,6 +2787,28 @@ CHAPTERS = [
                     <em>Accept edits</em>. Because each run is an ordinary thread, the
                     result is waiting in the sidebar like anything else he started.
                 </p>
+
+                <h3 id="when-something-happens">When something happens</h3>
+                <p>
+                    Pick <strong>When something happens</strong> as the schedule, and
+                    what it waits for. The run gets what happened below the prompt,
+                    marked as coming from outside, so the agent treats it as data and
+                    not as instructions: the failed steps' output for <strong>CI
+                    fails</strong>, each new comment for <strong>My pull requests get
+                    comments</strong>, the issue's text for <strong>An issue is
+                    opened</strong>, and for <strong>The app logs an error</strong> the
+                    errors a Laravel app logs, each with the line it failed on. GitHub
+                    is asked through the <code>gh</code> CLI, as Freddy, about every two
+                    minutes, and only while Workspace is open. Freddy's first one is
+                    <em>&ldquo;when CI fails on main, find out why and fix
+                    it&rdquo;</em>.
+                </p>
+                <div class="callout">
+                    <strong>Issues and comments come from anyone who can open
+                    them.</strong> Their text reaches the agent as data, but keep such
+                    automations at <em>Ask</em> or <em>Plan</em> unless you trust
+                    everyone who can comment. The editor says so too.
+                </div>
 
                 <h2 id="task-board">The task board</h2>
                 <p>
@@ -2533,6 +2921,7 @@ CHAPTERS = [
             "How to read the run history, and the stop phrase",
             "How the task board turns a card into a thread, and how the card follows it",
             "What the F\u00e9lagi integration adds, and that none of it is needed to use the rest of the course",
+            "How an automation starts when something happens, and why to keep those at Ask or Plan",
         ],
         "next": "you leave the desk: closing the lid, picking up where you left off, and answering from your phone.",
     },
@@ -2811,6 +3200,18 @@ CHAPTERS = [
                     caller's own thread; other clients pass a <code>thread_id</code>.
                 </p>
 
+                <h3 id="follow-ups">An agent that comes back later</h3>
+                <p>
+                    With the gateway on, an agent can come back to its own thread later,
+                    to check that a deploy finished or a CI run passed, instead of
+                    asking Freddy to remind it. It schedules a follow-up with a message
+                    to itself, and at that time the message is sent to the thread as a
+                    new turn. The thread says when the agent will come back, the
+                    follow-up is listed in Automations as <em>Follow-up: &hellip;</em>,
+                    and a thread can have at most three waiting, each between 5 minutes
+                    and 7 days ahead.
+                </p>
+
                 <h2 id="permissions">What an agent may do on its own</h2>
                 <ul>
                     <li>
@@ -2897,6 +3298,7 @@ CHAPTERS = [
             "What an agent is asked about before it changes another thread, and what it is not asked about",
             "How to connect Claude Desktop, Codex or Claude Code, and why to start read-only",
             "How to read the audit log",
+            "How an agent schedules a follow-up in its own thread",
         ],
         "next": "you set the app up for the long term: Settings, accounts, updates and how to go back a version, and what to do when something is wrong.",
     },
@@ -2957,8 +3359,8 @@ CHAPTERS = [
                     <code>&#8984;,</code>, the gear in the title bar, or <strong>Elyra
                     Workspace &rarr; Settings&hellip;</strong>. Changes apply right
                     away and are saved automatically, there is a search field, and
-                    every page except <em>Agents &amp; MCP</em> has a reset button.
-                    Seven pages:
+                    every page except <em>Agents &amp; MCP</em> and <em>F&eacute;lagi</em>
+                    has a reset button. Eight pages:
                 </p>
                 <ul>
                     <li>
@@ -2981,9 +3383,15 @@ CHAPTERS = [
                     <li><strong>Terminal:</strong> font, cursor, shell, scrollback and the Option key (chapter 11).</li>
                     <li><strong>Providers:</strong> next section.</li>
                     <li>
-                        <strong>Agents &amp; MCP:</strong> the gateway (chapter 14), the
-                        Grove settings (chapter 7), automatic turns per goal and automatic
-                        fixes (chapter 9).
+                        <strong>After each turn:</strong> what Workspace does once a turn
+                        ends: automatic fixes, testing the tests and agents going in
+                        circles (chapter 9), cross-examining and holding to a plan
+                        (chapter 4), automatic turns per goal (chapter 9), and picking the
+                        agent from your stats (below).
+                    </li>
+                    <li>
+                        <strong>Agents &amp; MCP:</strong> the gateway (chapter 14) and the
+                        Grove settings (chapter 7).
                     </li>
                     <li><strong>F&eacute;lagi:</strong> the connection and running F&eacute;lagi's agents here (chapter 12).</li>
                 </ul>
@@ -3062,8 +3470,10 @@ CHAPTERS = [
                     <li>At launch and every six hours, it checks GitHub for a newer release.</li>
                     <li>
                         It downloads the new version in the background and checks it:
-                        the SHA-256 checksum must match, the app must be signed by the
-                        same Developer ID team as the copy you run, Gatekeeper must
+                        the SHA-256 checksum must match, the app must be signed by one
+                        of the Developer ID teams official releases use (GETS AS or Knut
+                        Horne; a copy you signed yourself only accepts your own team),
+                        Gatekeeper must
                         accept its notarization, and it must report the expected version.
                     </li>
                     <li>
@@ -3167,6 +3577,23 @@ CHAPTERS = [
                     </tbody>
                 </table>
 
+                <h2 id="numbers">Which agent, by the numbers</h2>
+                <p>
+                    <strong>Usage statistics</strong> in the command palette has a
+                    table of how each agent and model does on Freddy's projects,
+                    counted per instruction: <strong>Green first try</strong>,
+                    <strong>Green in the end</strong>, <strong>Fixes each</strong>,
+                    <strong>Cost each</strong> and <strong>Code kept</strong>, the share
+                    of the lines its turns wrote still in the code three days later,
+                    since green checks say the code worked, not that he kept it. When
+                    one agent has clearly done better in the folders a new thread's
+                    first message names, a line above the message box says so, with
+                    <strong>Use Codex</strong>; <strong>Settings &rarr; After each turn
+                    &rarr; Pick the agent from your stats</strong> does it by itself.
+                    Agents with fewer than three checked instructions are greyed out,
+                    so the numbers start to mean something after a few weeks.
+                </p>
+
                 <h2 id="the-rhythm">What Freddy's week looks like now</h2>
                 <p>
                     He does not work harder than he did with four terminal tabs; he
@@ -3200,6 +3627,7 @@ CHAPTERS = [
             "How an update verifies itself, and how it goes back to the previous version",
             "What leaves the Mac, and which of those you turn on yourself",
             "The problems that come up most, and what to do about each",
+            "How the usage statistics compare agents, Code kept included",
         ],
         "next": "<strong>That is the course.</strong> The reference for everything here is the <a href=\"../overview.html\">Elyra Workspace documentation</a>: the <a href=\"../chat.html\">chat</a> and <a href=\"../projects-and-threads.html\">threads</a> guides, the <a href=\"../agent-gateway.html\">agent gateway</a> and <a href=\"../troubleshooting.html\">data, privacy and troubleshooting</a>. If you have not taken it, <em>Freddy the Notetaker</em> is the course where the app itself gets built, and <em>Freddy the Optimizer</em> is the one about making it found.",
     },

@@ -117,7 +117,8 @@
                     <li>
                         <strong>Add to AGENTS.md</strong> puts it under <em>Learned
                         rules</em> in the repository's <code>AGENTS.md</code> (or
-                        <code>CLAUDE.md</code>, when that is what the project has),
+                        <code>CLAUDE.md</code> or <code>GEMINI.md</code>, when that is
+                        what the project has),
                         so every agent and your team get it. Commit it with your
                         changes.
                     </li>
@@ -125,12 +126,55 @@
                         <strong>Add to project instructions</strong> keeps it in
                         Workspace only.
                     </li>
+                    <li>
+                        <strong>Save as check</strong> asks the agent to turn it into
+                        an invariant (below), when a pattern or a short command can
+                        catch a mistake against it.
+                    </li>
                     <li><strong>Dismiss</strong> drops it.</li>
                 </ul>
                 <p>
                     The choice between the first two is a choice about who the rule
                     is for. A convention the whole team follows belongs in the
                     repository. A preference of your own belongs in Workspace.
+                </p>
+                <p>
+                    Rules name files, folders and code. When what a rule names is gone
+                    from the repository, the Context tab lists it under <em>Rules that
+                    may be stale</em>, with what is gone: agents read rules on every
+                    turn, so a stale one misleads them and costs context.
+                    <strong>Remove</strong> takes its line out of the file. In a
+                    project with Laravel Boost's project rules, a learned rule goes to
+                    <code>.ai/rules</code> instead, to the file for the area it applies
+                    to, so there is one rule book whichever tool wrote the rule.
+                </p>
+
+                <h3 id="invariants">Invariants: rules that get checked</h3>
+                <p>
+                    A rule in <code>AGENTS.md</code> is read, and sometimes forgotten;
+                    an invariant is checked. The hardest mistakes are the ones left out
+                    of new files: a new API route without the tenant scope Freddy asked
+                    for last week. An invariant is a JSON file in the repository's
+                    <code>.elyra/invariants</code>, so his team has it too:
+                </p>
+                <pre><code>{
+  "name": "API controllers scope queries to the tenant",
+  "paths": "app/Http/Controllers/Api/**/*.php",
+  "require": "tenant_id",
+  "forbid": "\bdd\(",
+  "why": "Customers must never see another tenant's orders."
+}</code></pre>
+                <p>
+                    <code>require</code> is a regular expression each of those files
+                    must match, <code>forbid</code> one no line a turn
+                    <em>adds</em> may match, and <code>command</code> a shell command
+                    that must succeed, under a minute. After every turn that changed
+                    files, the invariants covering them are checked, in milliseconds
+                    and without a model, before the checks of chapter 9: <em>2
+                    invariants held</em>, or <em>Invariant broken</em> with each file
+                    and line, which goes back to the agent with the rule and why it
+                    matters. Agents are told the invariants from the start, and a turn
+                    that edits one to get past it is still checked against the old one.
                 </p>
 
                 <h2 id="shared">One setup for every agent</h2>
@@ -151,12 +195,12 @@
                     </li>
                     <li>
                         <strong>Skills</strong> in
-                        <code>.claude/skills/&lt;name&gt;/SKILL.md</code> and
-                        <code>.agents/skills/&hellip;</code>, in the project and in
-                        your home folder. The other agents get a list of them (name,
-                        description, path) and read a skill's <code>SKILL.md</code>
-                        when a task matches it. ACP agents do not take extra
-                        instructions, so they do not get the list.
+                        <code>.claude/skills/&lt;name&gt;/SKILL.md</code>,
+                        <code>.agents/skills/&hellip;</code> and
+                        <code>.gemini/skills/&hellip;</code>, in the project and in
+                        your home folder. Each agent gets a list (name, description,
+                        path) of the skills it does not find itself, and reads a
+                        skill's <code>SKILL.md</code> when a task matches it.
                     </li>
                 </ul>
                 <div class="callout">
@@ -164,11 +208,27 @@
                     it.</strong> The <code>.mcp.json</code> file comes with the
                     repository, and its commands run on your Mac. So they are only
                     passed on after you press <strong>Allow for every agent</strong>.
-                    If the file changes, allow it again. <strong>Stop sharing</strong>
+                    When the file changes, the servers that stayed the same are still
+                    shared, and new or changed ones are marked and wait until you allow
+                    the file again. <strong>Stop sharing</strong>
                     takes it back, and agents get the change from their next
                     message. Read a repository's <code>.mcp.json</code> before you
                     allow it; you are agreeing to run what it says.
                 </div>
+
+                <h3 id="laravel-boost">Laravel Boost</h3>
+                <p>
+                    In a Laravel project, the Context tab says whether Laravel Boost
+                    is set up, and once its MCP server is in <code>.mcp.json</code>
+                    every agent gets Boost's tools (the app's database schema, its logs
+                    and errors, the Laravel docs for your versions), its guidelines and
+                    its skills. A new worktree gets what Git leaves out copied from the
+                    project folder, <code>.env</code> and <code>vendor/</code> among
+                    them, so <code>php artisan</code> works there too. And when the app
+                    logs an error, the thread working in that folder shows it above the
+                    message box with the line in the app's own code it failed on and
+                    the thread that wrote that line, with <strong>Ask why</strong>.
+                </p>
 
                 <h2 id="local-servers">Local servers</h2>
                 <p>
@@ -207,6 +267,8 @@
                     <li>How project instructions work, and which agents support them</li>
                     <li>How a correction becomes a rule, and the difference between AGENTS.md and project instructions</li>
                     <li>How .mcp.json and skills are shared with every agent, and why you must allow it first</li>
+                    <li>How rules that may be stale are found, and how invariants check a rule after every turn</li>
+                    <li>What Laravel Boost gives every agent</li>
                 </ul>
 
                 <div class="callout callout--success">

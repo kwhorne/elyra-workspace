@@ -18,6 +18,7 @@
                 <a href="#worktrees">New worktree</a>
                 <a href="#grove">A worktree with its own running app</a>
                 <a href="#best-of-n">Best of N</a>
+                <a href="#red-vs-blue">Red vs. Blue: tests and code from two agents</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
                     <div class="sidebar__group-label">Course</div>
@@ -123,7 +124,7 @@
                     </li>
                     <li>
                         Turn this off in <strong>Settings &rarr; Agents &amp; MCP
-                        &rarr; Grove runs worktrees</strong>.
+                        &rarr; Grove &rarr; Grove runs worktrees</strong>.
                     </li>
                 </ul>
 
@@ -178,6 +179,36 @@
                     otherwise debate, or a bug the first agent could not fix. For a
                     rename, one agent is the right number.
                 </div>
+
+                <h2 id="red-vs-blue">Red vs. Blue: tests and code from two agents</h2>
+                <p>
+                    When one agent writes both the code and its tests, the tests tend
+                    to share the code's blind spots. <strong>Red vs.
+                    Blue&hellip;</strong> in the command palette splits them: Freddy
+                    writes the requirement and picks which agent writes the tests
+                    (Red) and which the code (Blue). The project needs a check
+                    command.
+                </p>
+                <ol>
+                    <li>
+                        <strong>Red writes the tests</strong>, in a new worktree. They
+                        must fail against the current code, or they pin down nothing
+                        new and go back to Red.
+                    </li>
+                    <li>
+                        <strong>Blue writes the code</strong> with Red's tests locked: a
+                        locked test Blue changed is put back, and Blue is told to make
+                        the code pass it as it is. When Blue is sure a test contradicts
+                        the requirement it can challenge it, at most three times, and
+                        Red fixes the test or says why it stands.
+                    </li>
+                    <li>
+                        <strong>The duel is won</strong> when Blue's code passes Red's
+                        tests and the checks are green. Then Red's tests are tested
+                        (chapter 9), and small changes that get through go back to Red
+                        for one more round.
+                    </li>
+                </ol>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> pick a small, well-defined task. Start
                     it as a best of N with two agents. Compare, read the
@@ -193,6 +224,7 @@
                     <li>How Manage Worktrees and Delete with worktree keep the disk tidy</li>
                     <li>How Grove gives each worktree its own database and address</li>
                     <li>How best of N works, how the recommendation is ordered, and what Use this one really does</li>
+                    <li>How Red vs. Blue splits the tests and the code between two agents</li>
                 </ul>
 
                 <div class="callout callout--success">

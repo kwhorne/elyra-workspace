@@ -18,8 +18,11 @@
                 <a href="#what-it-shows">What the agent shows</a>
                 <a href="#approvals">Approvals and questions</a>
                 <a href="#plans">Plans</a>
+                <a href="#cross-examine">A second agent reads the plan first</a>
+                <a href="#hold-to-the-plan">Holding the turn to the plan</a>
                 <a href="#message-actions">Message actions</a>
                 <a href="#checkpoints">Checkpoints: why going back works</a>
+                <a href="#undo-an-instruction">Undoing one instruction, not everything after it</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
                     <div class="sidebar__group-label">Course</div>
@@ -124,18 +127,60 @@
                 <h2 id="plans">Plans</h2>
                 <p>
                     In <em>Plan only</em> mode, Claude Code presents its plan as a
-                    card with three answers:
+                    card:
                 </p>
                 <ul>
                     <li><strong>Approve, accept edits:</strong> carry out the plan; edits do not need approval.</li>
                     <li><strong>Approve, ask for edits:</strong> carry out the plan, asking before each edit.</li>
                     <li><strong>Keep planning:</strong> stay in plan mode and keep refining.</li>
+                    <li><strong>Cross-examine &#9662;:</strong> have another agent check the plan first.</li>
                 </ul>
                 <p>
                     Freddy's pattern, and a good default: ask for the plan first,
                     read it, and approve it as <em>ask for edits</em> the first
                     time a kind of task comes up. Once the plan has been right a few
                     times, <em>accept edits</em> stops being a leap.
+                </p>
+
+                <h2 id="cross-examine">A second agent reads the plan first</h2>
+                <p>
+                    The cheapest time to disagree is before any code is written.
+                    <strong>Cross-examine &#9662;</strong> on a plan waiting for
+                    approval picks another agent, Codex against Claude Code, say. It
+                    gets the request, the plan and what Workspace knows about the
+                    names in them, works in a read-only side chat, and is asked for
+                    concrete objections only, checked in the code: callers of what
+                    the plan changes that it misses, cases it does not handle, code
+                    it should reuse, a clearly simpler way.
+                </p>
+                <p>
+                    Its answer comes back under the plan as <em>Codex objects to the
+                    plan</em>, one point each with the evidence. Freddy takes or keeps
+                    each point, and <strong>Revise the plan</strong> sends the
+                    planning agent back with the points he took. <strong>Settings
+                    &rarr; After each turn &rarr; Cross-examine every plan
+                    with</strong> does it for every plan as it is presented.
+                </p>
+
+                <h2 id="hold-to-the-plan">Holding the turn to the plan</h2>
+                <p>
+                    An approved plan says which files it will change, and an agent
+                    halfway through a task sometimes changes others. With
+                    <strong>Settings &rarr; After each turn &rarr; Hold turns to the
+                    approved plan</strong>, the plan fences in what its message may
+                    change. After each of the message's turns, files the plan does
+                    not cover appear on an <strong>Outside the plan</strong> card,
+                    and the checks wait for Freddy: <strong>Put back</strong> puts
+                    them back as they were before the message, and the agent hears
+                    of it; <strong>Allow</strong> keeps the changes, and those files
+                    count as part of the plan from then on.
+                </p>
+                <p>
+                    A plan covers a file it names, every file in a folder it names,
+                    the lock file next to a manifest it covers, and tests named after
+                    a file it names, such as <code>tests/Unit/CartTotalTest.php</code>
+                    with <code>CartTotal.php</code>. A plan that names no files fences
+                    nothing, and the fence holds until his next message of his own.
                 </p>
 
                 <h2 id="message-actions">Message actions</h2>
@@ -166,9 +211,10 @@
                 <p>
                     Restore is not magic and it is not <code>git stash</code>.
                     Before every turn, Workspace saves a snapshot of the thread's
-                    folder, as long as it is a Git repository. The snapshot is
-                    stored as a hidden Git reference and does not touch your branch,
-                    index or stash. Snapshots make <strong>Restore files</strong>
+                    folder, as long as it is a Git repository, and another when the
+                    turn ends. Snapshots are stored as hidden Git references and do
+                    not touch your branch, index or stash. They make <strong>Restore
+                    files</strong> and <strong>Undo this instruction</strong>
                     possible and let the Changes tab show what <em>one turn</em>
                     changed (chapter 5). Deleting a thread deletes its snapshots.
                 </p>
@@ -195,8 +241,22 @@
                     database back too, so data and migrations the agent changed are
                     undone with the code. The latest 10 database snapshots per
                     thread are kept; turn this off in
-                    <strong>Settings &rarr; Agents &amp; MCP &rarr; Database in
-                    checkpoints</strong>.
+                    <strong>Settings &rarr; Agents &amp; MCP &rarr; Grove &rarr;
+                    Database in checkpoints</strong>.
+                </p>
+
+                <h2 id="undo-an-instruction">Undoing one instruction, not everything after it</h2>
+                <p>
+                    <strong>Restore files</strong> takes the whole folder back to
+                    before a message, and with it everything that came after.
+                    <strong>Undo this instruction</strong>, the arrow next to it on
+                    Freddy's message, takes back only what that message changed:
+                    what its turn and the automatic fixes after it changed is undone,
+                    while what came after it stays, also in the same files, as long
+                    as the changes do not touch the same lines. A file that changed
+                    again in ways that do not merge is left as it is and listed, with
+                    <strong>Ask the agent to finish</strong>. <strong>Put it
+                    back</strong> brings the undone changes back.
                 </p>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> in a throwaway thread, ask the agent to
@@ -214,6 +274,8 @@
                     <li>How plan cards work and a safe pattern for approving them</li>
                     <li>How to restore files to before a message, and what the restore does not undo</li>
                     <li>How checkpoints are stored, and the two limits: files only, and a Git repository</li>
+                    <li>How a second agent cross-examines a plan, and how Scope Fence holds a turn to it</li>
+                    <li>How Undo this instruction takes back one message's changes and keeps what came after</li>
                 </ul>
 
                 <div class="callout callout--success">

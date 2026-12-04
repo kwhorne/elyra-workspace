@@ -18,6 +18,9 @@
                 <a href="#goal">Goals</a>
                 <a href="#budget">Budget</a>
                 <a href="#checks">Checks after each turn</a>
+                <a href="#test-the-tests">Testing the tests</a>
+                <a href="#in-circles">When an agent goes in circles</a>
+                <a href="#who-broke-it">Who broke it?</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
                     <div class="sidebar__group-label">Course</div>
@@ -152,7 +155,7 @@
                         <strong>When they fail</strong>, the end of the output goes
                         back to the agent to fix (<em>Sent the failures to the
                         agent</em>), and the checks run again. After <strong>Settings
-                        &rarr; Agents &amp; MCP &rarr; Automatic fixes when checks
+                        &rarr; After each turn &rarr; Automatic fixes when checks
                         fail</strong> (2 by default) the thread stops, marked failed,
                         and you are told. <code>0</code> only reports the failure. No
                         automatic fix is sent when you have queued a message or the
@@ -166,7 +169,7 @@
                         thread goes back to its own model afterwards. With no
                         escalation model set, only the effort goes up.
                     </li>
-                    <li><strong>Stop</strong> stops the checks too. A check is stopped after 20 minutes.</li>
+                    <li><strong>Stop</strong> stops the checks too, the invariants' commands included (chapter 8). A check is stopped after 20 minutes.</li>
                     <li>
                         Notifications, F&eacute;lagi reports and
                         <code>wait_for_thread</code> wait for the checks, so
@@ -192,6 +195,64 @@
                     (chapter 5); they make sure the review starts at something that
                     runs.
                 </div>
+
+                <h2 id="test-the-tests">Testing the tests</h2>
+                <p>
+                    Green checks say the code passes the tests, not that the tests
+                    would notice if it were wrong. Agents often write tests for the
+                    happy path only. So once the checks pass after a turn, Workspace
+                    tests the tests, without asking a model: it finds the conditions
+                    in the lines the instruction added and picks up to four small
+                    changes, such as a flipped comparison, <code>&amp;&amp;</code>
+                    for <code>||</code> or a dropped <code>!</code>, and runs the
+                    check command with each in turn, in a temporary copy of the
+                    folder.
+                </p>
+                <p>
+                    <em>The tests caught all 4 changes</em>, or <em>The tests missed
+                    1 of 4 changes</em> with the line and the change that got through,
+                    and <strong>Ask for tests</strong> has the agent add tests that fail
+                    with those changes, without changing the code. The lines that got
+                    through are marked in Changes too, with <strong>Ask for a
+                    test</strong>. It runs only when the checks took at most 30
+                    seconds, since they run once per change, and <strong>Settings
+                    &rarr; After each turn &rarr; Test the tests after green
+                    checks</strong> sets how many changes are tried, 0 turning it off.
+                </p>
+
+                <h2 id="in-circles">When an agent goes in circles</h2>
+                <p>
+                    Some turns never get to the checks: the agent runs the same failing
+                    command again and again, and the turn burns context and money.
+                    Workspace watches the turn's tool calls, without a model, for the
+                    same call failing the same way three times, or six in a row failing
+                    with nothing working in between. Then <em>The agent is going in
+                    circles</em> appears with the reason and the end of the last
+                    failure: <strong>Start over</strong> puts the files back to how they
+                    were before the turn and sends the agent at the same request again,
+                    with what went wrong and the escalation model; <strong>Stop</strong>
+                    and <strong>Let it run</strong> do what they say.
+                </p>
+
+                <h2 id="who-broke-it">Who broke it?</h2>
+                <p>
+                    When the checks fail, the problem may come from earlier than the
+                    last turn: another thread, another agent, a turn hours ago.
+                    <strong>Who broke it?</strong> on a <strong>Checks failed</strong>
+                    card runs the check against the snapshots taken before each turn,
+                    in a temporary copy, halving the range until it finds the turn after
+                    which the checks fail; thirty turns take about seven runs. A card
+                    names the message behind that turn, its thread and agent, with
+                    <strong>Send the failure there</strong>. Freddy's working folder is
+                    not touched.
+                </p>
+                <p>
+                    And when a message carried an error, such as one the Laravel app
+                    logged, the thread offers <strong>Keep as test</strong> after the
+                    turn: the agent turns it into a regression test, and Workspace
+                    checks that the test passes with the fix and fails with the folder
+                    as it was before it, so it would catch the error coming back.
+                </p>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> set a check command for a project and
                     <strong>Run now</strong>. Then give a thread a small task that
@@ -208,6 +269,8 @@
                     <li>How the check command runs after each turn, and what happens when it fails</li>
                     <li>How the stronger second fix uses the escalation model</li>
                     <li>Why a finished notification means the checks passed</li>
+                    <li>How Test the tests finds the conditions no test guards</li>
+                    <li>What happens when an agent goes in circles, and how Who broke it? finds the turn that made the checks fail</li>
                 </ul>
 
                 <div class="callout callout--success">

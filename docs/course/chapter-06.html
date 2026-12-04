@@ -18,6 +18,7 @@
                 <a href="#projects">Projects</a>
                 <a href="#threads">Threads, and what the sidebar tells you</a>
                 <a href="#tabs">Tabs, and not getting lost</a>
+                <a href="#side-by-side">Agents that know about each other</a>
                 <a href="#side-chats">Side chats: the question that would derail</a>
                 <a href="#fork-handoff-second-opinion">Fork, hand off, ask someone else</a>
                 <a href="#import-export">Bringing your history, and taking it out</a>
@@ -161,14 +162,29 @@
                     another.
                 </p>
 
+                <h2 id="side-by-side">Agents that know about each other</h2>
+                <p>
+                    When several threads work in the same repository, in the same
+                    folder or in worktrees of it, Workspace keeps track of what each
+                    agent changes: each file an agent edits and the functions and
+                    classes the edit sits in. When two threads change the same file,
+                    both get a note naming the other thread, its agent and the
+                    functions both changed, and whether they share a folder or will
+                    meet when the branches are merged. Every message to an agent
+                    starts with a short list of what the others changed lately, and
+                    it is asked to stay out of that code unless the task needs it, and
+                    to say so if it does. It is advisory: nothing is locked.
+                </p>
+
                 <h2 id="side-chats">Side chats: the question that would derail</h2>
                 <p>
                     A side chat (<code>&#8997;&#8984;S</code>) is a quick
                     conversation that branches from the current thread. Use it to ask
                     about something without derailing the main thread. It starts
-                    with the same agent, model and folder, and for Claude Code,
-                    Codex, Elyra and Pi it also starts from the main thread's
-                    conversation so far. It opens in the <strong>Side chat</strong>
+                    with the same agent, model and folder, and from the main
+                    thread's conversation so far: Claude Code, Codex, Elyra and Pi
+                    branch their own session, and other agents get the conversation
+                    along with the first message. It opens in the <strong>Side chat</strong>
                     tab of the tools panel and is not listed in the sidebar. Its
                     header has buttons to start another, to put the last reply in
                     the thread's message box (to pass an answer on), to open it as an
@@ -247,6 +263,7 @@
                     <li>What a side chat is for, and that it cleans itself up</li>
                     <li>The difference between Fork, Continue with and Second opinion from</li>
                     <li>How to import sessions you ran outside Workspace, and how to export a thread</li>
+                    <li>How agents in the same repository are told what the others changed</li>
                 </ul>
 
                 <div class="callout callout--success">

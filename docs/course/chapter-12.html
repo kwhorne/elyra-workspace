@@ -60,8 +60,10 @@
 
                 <h2 id="automations">Automations</h2>
                 <p>
-                    An automation sends a prompt to an agent on a schedule: nightly
-                    test runs, dependency updates, a weekly summary of open issues.
+                    An automation sends a prompt to an agent on a schedule (nightly
+                    test runs, dependency updates, a weekly summary of open issues)
+                    or when something happens: CI fails, someone comments on Freddy's
+                    pull request, an issue is opened, the app logs an error.
                     Open <strong>Automations</strong> with <code>&#8997;&#8984;A</code>
                     or the calendar button at the top of the sidebar.
                 </p>
@@ -153,6 +155,28 @@
                     <em>Accept edits</em>. Because each run is an ordinary thread, the
                     result is waiting in the sidebar like anything else he started.
                 </p>
+
+                <h3 id="when-something-happens">When something happens</h3>
+                <p>
+                    Pick <strong>When something happens</strong> as the schedule, and
+                    what it waits for. The run gets what happened below the prompt,
+                    marked as coming from outside, so the agent treats it as data and
+                    not as instructions: the failed steps' output for <strong>CI
+                    fails</strong>, each new comment for <strong>My pull requests get
+                    comments</strong>, the issue's text for <strong>An issue is
+                    opened</strong>, and for <strong>The app logs an error</strong> the
+                    errors a Laravel app logs, each with the line it failed on. GitHub
+                    is asked through the <code>gh</code> CLI, as Freddy, about every two
+                    minutes, and only while Workspace is open. Freddy's first one is
+                    <em>&ldquo;when CI fails on main, find out why and fix
+                    it&rdquo;</em>.
+                </p>
+                <div class="callout">
+                    <strong>Issues and comments come from anyone who can open
+                    them.</strong> Their text reaches the agent as data, but keep such
+                    automations at <em>Ask</em> or <em>Plan</em> unless you trust
+                    everyone who can comment. The editor says so too.
+                </div>
 
                 <h2 id="task-board">The task board</h2>
                 <p>
@@ -266,6 +290,7 @@
                     <li>How to read the run history, and the stop phrase</li>
                     <li>How the task board turns a card into a thread, and how the card follows it</li>
                     <li>What the Félagi integration adds, and that none of it is needed to use the rest of the course</li>
+                    <li>How an automation starts when something happens, and why to keep those at Ask or Plan</li>
                 </ul>
 
                 <div class="callout callout--success">

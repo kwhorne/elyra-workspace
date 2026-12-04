@@ -22,6 +22,7 @@
                 <a href="#privacy">Privacy: what leaves the Mac</a>
                 <a href="#shortcuts">Shortcuts</a>
                 <a href="#problems">The problems that come up</a>
+                <a href="#numbers">Which agent, by the numbers</a>
                 <a href="#the-rhythm">What Freddy's week looks like now</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
@@ -87,8 +88,8 @@
                     <code>&#8984;,</code>, the gear in the title bar, or <strong>Elyra
                     Workspace &rarr; Settings&hellip;</strong>. Changes apply right
                     away and are saved automatically, there is a search field, and
-                    every page except <em>Agents &amp; MCP</em> has a reset button.
-                    Seven pages:
+                    every page except <em>Agents &amp; MCP</em> and <em>F&eacute;lagi</em>
+                    has a reset button. Eight pages:
                 </p>
                 <ul>
                     <li>
@@ -111,9 +112,15 @@
                     <li><strong>Terminal:</strong> font, cursor, shell, scrollback and the Option key (chapter 11).</li>
                     <li><strong>Providers:</strong> next section.</li>
                     <li>
-                        <strong>Agents &amp; MCP:</strong> the gateway (chapter 14), the
-                        Grove settings (chapter 7), automatic turns per goal and automatic
-                        fixes (chapter 9).
+                        <strong>After each turn:</strong> what Workspace does once a turn
+                        ends: automatic fixes, testing the tests and agents going in
+                        circles (chapter 9), cross-examining and holding to a plan
+                        (chapter 4), automatic turns per goal (chapter 9), and picking the
+                        agent from your stats (below).
+                    </li>
+                    <li>
+                        <strong>Agents &amp; MCP:</strong> the gateway (chapter 14) and the
+                        Grove settings (chapter 7).
                     </li>
                     <li><strong>F&eacute;lagi:</strong> the connection and running F&eacute;lagi's agents here (chapter 12).</li>
                 </ul>
@@ -192,8 +199,10 @@
                     <li>At launch and every six hours, it checks GitHub for a newer release.</li>
                     <li>
                         It downloads the new version in the background and checks it:
-                        the SHA-256 checksum must match, the app must be signed by the
-                        same Developer ID team as the copy you run, Gatekeeper must
+                        the SHA-256 checksum must match, the app must be signed by one
+                        of the Developer ID teams official releases use (GETS AS or Knut
+                        Horne; a copy you signed yourself only accepts your own team),
+                        Gatekeeper must
                         accept its notarization, and it must report the expected version.
                     </li>
                     <li>
@@ -297,6 +306,23 @@
                     </tbody>
                 </table>
 
+                <h2 id="numbers">Which agent, by the numbers</h2>
+                <p>
+                    <strong>Usage statistics</strong> in the command palette has a
+                    table of how each agent and model does on Freddy's projects,
+                    counted per instruction: <strong>Green first try</strong>,
+                    <strong>Green in the end</strong>, <strong>Fixes each</strong>,
+                    <strong>Cost each</strong> and <strong>Code kept</strong>, the share
+                    of the lines its turns wrote still in the code three days later,
+                    since green checks say the code worked, not that he kept it. When
+                    one agent has clearly done better in the folders a new thread's
+                    first message names, a line above the message box says so, with
+                    <strong>Use Codex</strong>; <strong>Settings &rarr; After each turn
+                    &rarr; Pick the agent from your stats</strong> does it by itself.
+                    Agents with fewer than three checked instructions are greyed out,
+                    so the numbers start to mean something after a few weeks.
+                </p>
+
                 <h2 id="the-rhythm">What Freddy's week looks like now</h2>
                 <p>
                     He does not work harder than he did with four terminal tabs; he
@@ -331,6 +357,7 @@
                     <li>How an update verifies itself, and how it goes back to the previous version</li>
                     <li>What leaves the Mac, and which of those you turn on yourself</li>
                     <li>The problems that come up most, and what to do about each</li>
+                    <li>How the usage statistics compare agents, Code kept included</li>
                 </ul>
 
                 <div class="callout callout--success">

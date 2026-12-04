@@ -21,6 +21,7 @@
                 <a href="#before-and-after">Pictures before and after a turn</a>
                 <a href="#agents-use-it">Letting the agent look at and use the page</a>
                 <a href="#journeys">Journeys: a flow that is replayed like a test</a>
+                <a href="#layout-and-queries">The layout and the queries, measured on every step</a>
                 <a href="#what-you-learned">What you learned</a>
                 <div class="sidebar__group">
                     <div class="sidebar__group-label">Course</div>
@@ -246,11 +247,32 @@
                     when they fail. Freddy saves the search flow once and stops
                     re-testing it by hand.
                 </p>
+                <h2 id="layout-and-queries">The layout and the queries, measured on every step</h2>
+                <p>
+                    A journey checks that a flow works, not that it still looks right,
+                    so after every step the replay also measures the page's layout,
+                    without a model, at a desktop's width and at a phone's, 390 pixels:
+                    the page wider than the window, buttons, links and fields partly
+                    outside it or covering each other, and text cut off. The first
+                    replay saves how the journey's pages look, in
+                    <code>.elyra/journeys/layout/</code>; later replays report only
+                    problems the pages did not have, <em>Journey layout changed</em>,
+                    which go back to the agent like a broken step. <strong>Accept this
+                    layout</strong> is for a change that was meant.
+                </p>
+                <p>
+                    In an app Grove runs, the replay also counts each step's database
+                    queries. A step whose queries at least doubled, and by at least 20,
+                    fails the journey with <em>Journey queries jumped</em> and the query
+                    repeated most, and the agent is told what an N+1 query is and to
+                    load the relation up front.
+                </p>
                 <div class="callout">
                     <strong>Be honest about what a journey proves.</strong> It replays
-                    the clicks and checks what you said must be on the page. It does not
-                    judge whether the page looks right; that is still your eyes, which
-                    is why the before-and-after pictures exist.
+                    the clicks, checks what you said must be on the page, and measures
+                    the layout and the queries for what got worse. It does not judge
+                    whether the page looks right; that is still your eyes, which is why
+                    the before-and-after pictures exist.
                 </div>
                 <div class="callout callout--success">
                     <strong>Try it:</strong> open your dev server in the Browser tab,
@@ -267,6 +289,7 @@
                     <li>How the before and after pictures work, and when they do not</li>
                     <li>What agents can do in the browser, and the guard rails: asked first, local pages only, no passwords or scripts</li>
                     <li>How a flow becomes a journey, and how it is replayed after each turn</li>
+                    <li>How the layout guard and the query guard measure every step of a journey</li>
                 </ul>
 
                 <div class="callout callout--success">

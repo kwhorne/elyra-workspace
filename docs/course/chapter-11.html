@@ -16,6 +16,7 @@
                 <a href="#the-problem">The problem</a>
                 <a href="#the-hard-way">The hard way</a>
                 <a href="#palette">The command palette (&#8984;K)</a>
+                <a href="#search-threads">Searching every thread (&#8997;&#8984;F)</a>
                 <a href="#files-tab">The Files tab</a>
                 <a href="#terminal">A terminal in every thread</a>
                 <a href="#what-you-learned">What you learned</a>
@@ -62,7 +63,8 @@
                     <li>
                         <strong>Threads</strong> by title. With no search text, your
                         eight most recent threads are listed. From three characters,
-                        matching <strong>message text</strong> is searched too.
+                        the threads' <strong>conversations</strong> are searched too,
+                        best match first, with an excerpt.
                     </li>
                     <li><strong>Commands:</strong> every action in the app, with its shortcut.</li>
                     <li><strong>New thread in&hellip;:</strong> start a thread in a project.</li>
@@ -73,9 +75,9 @@
                     <code>&#8963;N</code> / <code>&#8963;P</code>) to move,
                     <code>Enter</code> to pick, <code>Escape</code> or a click outside
                     to close. Matching is fuzzy: <code>nwthr</code> finds <em>New
-                    thread</em>. Searching message text is the one to remember. Freddy
-                    can no longer say which thread it was, but he remembers a word the
-                    agent used.
+                    thread</em>. Searching the conversations is the one to remember.
+                    Freddy can no longer say which thread it was, but he remembers a
+                    word the agent used.
                 </p>
                 <p>
                     <strong>Find a file</strong> (<code>&#8984;P</code>) lists the
@@ -87,6 +89,28 @@
                     line. The search is case-insensitive unless your text contains a
                     capital letter, and it skips binary files, files over 2 MB and
                     anything ignored by <code>.gitignore</code>.
+                </p>
+                <p>
+                    <strong>Go to symbol</strong> (<code>&#8984;T</code>) finds a
+                    function, method, class, type or module by name and opens its file
+                    at that line, fuzzily, so <code>updtot</code> finds
+                    <code>update_totals</code>. It reads the same symbol index the
+                    agents use, Vue and Svelte components and Laravel's Blade views included.
+                </p>
+
+                <h2 id="search-threads">Searching every thread (&#8997;&#8984;F)</h2>
+                <p>
+                    Six weeks in, the answer to most questions is in a thread Freddy
+                    had before. <strong>Search threads</strong> searches every thread
+                    at once: his messages, the agents' replies, their tool calls and
+                    the start of what the tools printed. Each word must occur and
+                    matches the start of a word, so <code>deploy</code> finds
+                    <em>deployment</em>; double quotes make a phrase. Hits are grouped
+                    by thread, best match first, each marked <strong>You</strong>,
+                    <strong>Agent</strong>, <strong>Tool</strong> or
+                    <strong>Output</strong>, and a click opens the thread at that
+                    entry. Agents can search the same way, so a new thread can find how
+                    an old one solved the same error.
                 </p>
 
                 <h2 id="files-tab">The Files tab</h2>
@@ -212,6 +236,7 @@
                     <li>How the Files tab handles an agent changing a file you have open</li>
                     <li>That every thread has terminals that start in the thread's own folder</li>
                     <li>How to send a piece of terminal output to the agent</li>
+                    <li>Go to symbol (⌘T), and searching every thread with ⌥⌘F</li>
                 </ul>
 
                 <div class="callout callout--success">
