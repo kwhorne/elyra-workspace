@@ -19,6 +19,8 @@ What it does depends on a tag in the prompt:
            a real agent's edit)
   [replace PATH] OLD => NEW  replace the first OLD in PATH with NEW
   [plan]   present a plan (ExitPlanMode) and say what the answer was
+  [sql PATH] SQL  run SQL on the SQLite database at PATH, as a migration
+           (a tool call running `php artisan migrate`)
   a cross-examination of a plan: reply with two objections as JSON
   a duel over "[harden]": Red tests rules.free(600), Blue writes a rule with
            three conditions, and Red's extra round tests rules.free(100)
@@ -244,6 +246,20 @@ def prompt(rid, params):
         })
         outcome = answer.get("result", {}).get("outcome", {})
         say(sid, "Plan: " + str(outcome.get("optionId", outcome.get("outcome"))))
+        return end(rid)
+    sql = re.search(r"\[sql (\S+)\] (.*)", text, re.S)
+    if sql:
+        import sqlite3
+        send({"method": "session/update", "params": {"sessionId": sid, "update": {
+            "sessionUpdate": "tool_call", "toolCallId": "m1", "title": "Run the migrations",
+            "kind": "execute", "status": "in_progress", "rawInput": {"command": "php artisan migrate"}}}})
+        db = sqlite3.connect(os.path.join(state["cwd"], sql.group(1)))
+        db.executescript(sql.group(2))
+        db.close()
+        send({"method": "session/update", "params": {"sessionId": sid, "update": {
+            "sessionUpdate": "tool_call_update", "toolCallId": "m1", "status": "completed",
+            "content": [{"type": "content", "content": {"type": "text", "text": "Migrated."}}]}}})
+        say(sid, "Ran the migration.")
         return end(rid)
     if "[loosen]" in text:
         os.makedirs(os.path.join(state["cwd"], "app/Api"), exist_ok=True)

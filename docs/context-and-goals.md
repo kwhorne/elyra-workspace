@@ -208,6 +208,30 @@ to fill in or describe; **Dismiss** leaves them out. A variable shows once per
 thread, and variables the system sets (`HOME`, `PATH`, `CI`, `NODE_ENV`,
 Cargo's) are left out. Projects without an example file get no card.
 
+### What a turn did to the database
+
+When [Elyra Grove](#grove) runs the project as an app and its database goes
+into checkpoints ([Checkpoints](chat.md#checkpoints)), Elyra compares the
+database after each turn with its snapshot from before: tables, columns,
+indexes and row counts. When more changed than rows coming and going, a
+**Database changed** card lists it (`+ orders.discount_cents integer, not
+null`, `− orders.note`, `− index orders_customer_id_index on orders`).
+
+The card warns about what would hurt a database with data in it, such as
+production's:
+
+- a column added `NOT NULL` without a default to a table that has rows
+- a column made `NOT NULL` in a table that has rows
+- a column, or a whole table, dropped with rows in it
+- a table that lost most of its rows
+
+**Ask the agent to make it safe** sends the warnings back to the agent.
+
+A SQLite database is read directly. MySQL and ElyraSQL are read from Grove's
+dumps, and only after a turn that ran or wrote migrations, because a dump takes
+a while. PostgreSQL isn't compared yet. Row counts of tables that change with
+normal use (sessions, cache, jobs, the migration log) aren't reported.
+
 ### Test the tests
 
 Green checks say the code passes the tests, not that the tests would notice if

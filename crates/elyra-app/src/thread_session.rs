@@ -32,6 +32,7 @@ mod kept_tests;
 mod lines;
 mod mutation_gate;
 mod proposals;
+mod schema_change;
 mod scope_fence;
 mod sending;
 mod settings;

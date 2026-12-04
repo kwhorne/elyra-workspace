@@ -510,6 +510,17 @@ pub enum ItemContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outcome: Option<ProposalOutcome>,
     },
+    /// What a turn did to the database of an app Grove runs (tables, columns,
+    /// indexes, row counts), and what of it would hurt a database with data.
+    SchemaChange {
+        database: String,
+        changes: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        warnings: Vec<String>,
+        /// The agent was asked to make it safe.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        asked: bool,
+    },
     /// Environment variables a turn started reading that the project's example
     /// environment file (`file`, from the top of the repository) doesn't list:
     /// Created when they were added to it.

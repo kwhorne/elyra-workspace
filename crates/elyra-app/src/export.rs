@@ -65,6 +65,17 @@ pub fn markdown(title: &str, items: &[elyra_core::TranscriptItem]) -> String {
                     mutants.len()
                 ));
             }
+            ItemContent::SchemaChange {
+                database,
+                changes,
+                warnings,
+                ..
+            } => {
+                out.push_str(&format!("\n> Database {database}:\n"));
+                for line in changes.iter().chain(warnings) {
+                    out.push_str(&format!("> - {line}\n"));
+                }
+            }
             ItemContent::MissingEnv { file, uses, .. } => {
                 let names: Vec<&str> = uses.iter().map(|u| u.name.as_str()).collect();
                 out.push_str(&format!("\n> Not in {file}: {}\n", names.join(", ")));

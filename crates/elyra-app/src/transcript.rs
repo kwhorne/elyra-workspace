@@ -33,7 +33,7 @@ mod tools;
 
 use checks::{
     Check, check_row, checks_follow, invariant_proposal_card, invariants_card,
-    invariants_held_before, missing_env_card, mutation_card, scope_fence_card,
+    invariants_held_before, missing_env_card, mutation_card, schema_change_card, scope_fence_card,
 };
 use decisions::{approval_card, cross_examination_card, plan_card, proposal_card, question_card};
 use history::{bisect_card, error_fixed_card, rewrote_card, stuck_card, undo_card};
@@ -889,6 +889,12 @@ fn render_item(
             uses,
             outcome,
         } => missing_env_card(id, file, uses, *outcome, cx),
+        ItemContent::SchemaChange {
+            database,
+            changes,
+            warnings,
+            asked,
+        } => schema_change_card(id, database, changes, warnings, *asked, session, cx),
         ItemContent::ScopeFence { outside, decision } => {
             scope_fence_card(id, outside, *decision, cx)
         }

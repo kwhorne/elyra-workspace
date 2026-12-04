@@ -55,6 +55,7 @@ mod review_inbox;
 mod routing;
 mod rules;
 mod rules_health;
+mod schema_diff;
 mod scope_fence;
 mod search;
 mod settings_window;

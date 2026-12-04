@@ -278,4 +278,6 @@ file, or a `grove db snapshot` of MySQL, PostgreSQL or ElyraSQL, found from the
 app's `.env`. **Restore files** then puts the database back too, so data and
 migrations the agent changed are undone with the code. The latest 10 database
 snapshots per thread are kept; turn this off in **Settings → Agents & MCP →
-Grove → Database in checkpoints**.
+Grove → Database in checkpoints**. After each turn the database is also
+compared with its snapshot, and what the turn changed in it is shown
+([What a turn did to the database](context-and-goals.md#what-a-turn-did-to-the-database)).

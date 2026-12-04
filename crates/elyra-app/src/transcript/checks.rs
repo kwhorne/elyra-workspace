@@ -395,6 +395,96 @@ pub(super) fn invariant_proposal_card(
         .into_any_element()
 }
 
+/// What a turn did to the app's database, and what of it would hurt one with
+/// data in it.
+pub(super) fn schema_change_card(
+    id: ItemId,
+    database: &str,
+    changes: &[String],
+    warnings: &[String],
+    asked: bool,
+    session: &ThreadSession,
+    cx: &Context<ThreadView>,
+) -> AnyElement {
+    let muted = cx.theme().muted_foreground;
+    let risky = !warnings.is_empty();
+    let color = if risky { cx.theme().warning } else { muted };
+    let mono = cx.theme().mono_font_family.clone();
+    v_flex()
+        .w_full()
+        .p_2()
+        .gap_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if risky { color } else { cx.theme().border })
+        .child(
+            h_flex()
+                .gap_2()
+                .text_sm()
+                .child(Icon::new(IconName::Database).small().text_color(color))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format!("Database changed: {database}")),
+                ),
+        )
+        .children(changes.iter().take(20).map(|change| {
+            let color = match change.chars().next() {
+                Some('+') => cx.theme().success,
+                Some('−') => cx.theme().danger,
+                Some('~') => cx.theme().warning,
+                _ => muted,
+            };
+            div()
+                .text_xs()
+                .whitespace_normal()
+                .font_family(mono.clone())
+                .text_color(color)
+                .child(change.clone())
+        }))
+        .when(changes.len() > 20, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("and {} more", changes.len() - 20)),
+            )
+        })
+        .children(warnings.iter().map(|warning| {
+            h_flex()
+                .gap_1()
+                .items_start()
+                .text_xs()
+                .child(
+                    Icon::new(IconName::TriangleAlert)
+                        .xsmall()
+                        .text_color(cx.theme().warning),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .whitespace_normal()
+                        .child(warning.clone()),
+                )
+        }))
+        .when(risky && !asked, |this| {
+            this.child(
+                h_flex().pt_1().child(
+                    Button::new(SharedString::from(format!("schema-ask-{id}")))
+                        .small()
+                        .label("Ask the agent to make it safe")
+                        .disabled(session.running)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.session
+                                .update(cx, |session, cx| session.ask_about_schema(id, cx))
+                        })),
+                ),
+            )
+        })
+        .into_any_element()
+}
+
 /// Environment variables a turn started reading that the example file
 /// doesn't list: add them, or dismiss.
 pub(super) fn missing_env_card(

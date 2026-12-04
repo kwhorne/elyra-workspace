@@ -394,6 +394,23 @@ pub fn restore_database(database: &Database, reference: &str) -> Result<()> {
     }
 }
 
+/// The dump a Grove database snapshot (`grove:<id>`) is kept in.
+pub fn snapshot_file(reference: &str) -> Option<PathBuf> {
+    let id = reference.strip_prefix("grove:")?;
+    let data = run(&["db", "list"]).ok()?;
+    let file = data["snapshots"]
+        .as_array()?
+        .iter()
+        .find(|snapshot| snapshot["id"] == id)?["file"]
+        .as_str()?
+        .to_string();
+    let home = std::env::var_os("GROVE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| dirs::data_dir().map(|dir| dir.join("Grove")))?;
+    let path = home.join("snapshots").join(file);
+    path.is_file().then_some(path)
+}
+
 /// Delete a snapshot that is no longer needed.
 pub fn drop_snapshot(reference: &str) {
     match reference.split_once(':') {

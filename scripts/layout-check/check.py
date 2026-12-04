@@ -126,6 +126,13 @@ def rich_items():
         {"kind": "missing_env", "file": ".env.example", "uses": [
             {"name": "STRIPE_SECRET", "path": "config/services.php"},
             {"name": "STRIPE_WEBHOOK_SECRET_FOR_THE_EUROPEAN_ACCOUNT", "path": "app/Http/Controllers/Webhooks/StripeWebhookController.php"}]},
+        {"kind": "schema_change", "database": "database/database.sqlite", "changes": [
+            "+ table coupons (3 columns)", "+ orders.discount_cents integer, not null",
+            "~ orders.note varchar(255), nullable → text, not null", "− orders.legacy_code",
+            "+ index orders_customer_id_status_index on orders", "orders: 1240 rows → 1238"],
+         "warnings": [
+            "orders.discount_cents is NOT NULL without a default, and orders had 1240 rows: on a database with data the migration fails, or fills it with an empty value.",
+            "orders.legacy_code was dropped from a table with 1240 rows: what it held is gone."]},
         {"kind": "scope_fence", "outside": ["config/app.php"], "decision": "allowed"},
         {"kind": "scope_fence", "outside": ["app/Support/helpers.php", "database/migrations/2024_01_01_000004_orders.php",
                                             "composer.lock"]},

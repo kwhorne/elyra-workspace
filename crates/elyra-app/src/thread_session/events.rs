@@ -301,6 +301,9 @@ impl ThreadSession {
         );
         self.thread.last_activity_at = Some(Utc::now());
         self.record_line_origins(cx);
+        if !is_error {
+            self.compare_database(cx);
+        }
         if !is_error && !self.stopped && self.hold_to_plan(spent_before, cx) {
             return;
         }

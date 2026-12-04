@@ -110,6 +110,7 @@ class World:
             SHELL=os.path.join(HERE, "login-shell"),
             SCENARIO_PATH=os.path.join(HERE, "bin") + os.pathsep + os.environ.get("PATH", ""),
             FAKE_GH_STATE=os.path.join(self.dir, "gh.json"),
+            FAKE_GROVE_STATE=os.path.join(self.dir, "grove.json"),
             ELYRA_REVIEW_POLL_SECS="2",
             ELYRA_EVENT_POLL_SECS="1",
             ELYRA_SURVIVAL_POLL_SECS="2",
@@ -1052,6 +1053,46 @@ def a_new_environment_variable_is_offered_for_the_example(world, project):
     world.wait(thread)
     time.sleep(2)
     expect(len(cards()) == 1, f"shown once: {cards()}")
+
+
+@scenario(files={
+    ".env": "DB_CONNECTION=sqlite\n",
+    ".gitignore": "database/database.sqlite\n",
+    "database/.keep": "",
+})
+def a_turn_s_database_change_is_shown(world, project):
+    import sqlite3
+    path = world.projects[project]["path"]
+    db = sqlite3.connect(os.path.join(path, "database/database.sqlite"))
+    db.executescript("CREATE TABLE orders (id INTEGER PRIMARY KEY, note TEXT);"
+                     "INSERT INTO orders (note) VALUES ('a'), ('b'), ('c');")
+    db.close()
+    # Grove runs the project as an app (the list is read once a minute: set
+    # it before the app starts).
+    world.stop()
+    with open(os.path.join(world.dir, "grove.json"), "w") as f:
+        json.dump({"ok": True, "data": {"sites": [
+            {"name": "shop", "hostname": "shop.test", "path": path, "driver": "laravel"}]}}, f)
+    world.start()
+    thread = world.new_thread(project, "[sql database/database.sqlite] "
+                              "CREATE TABLE new_orders (id INTEGER PRIMARY KEY, discount_cents INTEGER NOT NULL); "
+                              "INSERT INTO new_orders SELECT id, 0 FROM orders; DROP TABLE orders; "
+                              "ALTER TABLE new_orders RENAME TO orders;")
+    world.wait(thread)
+
+    def cards():
+        return [i for i in world.items(thread) if i["kind"] == "schema_change"]
+    found = wait_for("the database change card", cards, 30)
+    card = found[0]
+    expect(card["database"] == "database/database.sqlite", str(card))
+    expect(card["changes"] == ["+ orders.discount_cents integer, not null", "− orders.note"], str(card))
+    expect(len(card["warnings"]) == 2 and "discount_cents" in card["warnings"][0]
+           and "note" in card["warnings"][1], str(card))
+    # A turn that leaves the schema alone: no card.
+    world.tool("send_message", thread_id=thread, text="[talk] Anything else?")
+    world.wait(thread)
+    time.sleep(2)
+    expect(len(cards()) == 1, f"one card: {cards()}")
 
 
 @scenario(check="true")
