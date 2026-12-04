@@ -878,10 +878,40 @@ CHAPTERS = [
                     PostgreSQL or ElyraSQL, found from the app's
                     <code>.env</code>). <strong>Restore files</strong> then puts the
                     database back too, so data and migrations the agent changed are
-                    undone with the code. The latest 10 database snapshots per
-                    thread are kept; turn this off in
-                    <strong>Settings &rarr; Agents &amp; MCP &rarr; Grove &rarr;
+                    undone with the code; each database snapshot remembers its turn,
+                    so a turn that changed no file gets its own database back. The
+                    latest 10 database snapshots per thread are kept; turn this off
+                    in <strong>Settings &rarr; Agents &amp; MCP &rarr; Grove &rarr;
                     Database in checkpoints</strong>.
+                </p>
+
+                <h2 id="what-the-turn-did-besides-code">What the turn did besides the code</h2>
+                <p>
+                    A migration that runs fine against Freddy's twelve test rows can
+                    still hurt a database with data in it, such as production's. So
+                    after each turn, Workspace compares the database with its snapshot
+                    from before: tables, columns, indexes and row counts. When more
+                    changed than rows coming and going, a <strong>Database
+                    changed</strong> card lists it, such as <code>+
+                    orders.discount_cents integer, not null</code>, and warns about a
+                    column added <code>NOT NULL</code> without a default to a table
+                    that has rows, a column made <code>NOT NULL</code> there, a column
+                    or table dropped with rows in it, and a table that lost most of its
+                    rows. <strong>Ask the agent to make it safe</strong> sends the
+                    warnings back. A SQLite database is read directly; MySQL and
+                    ElyraSQL from Grove's dumps, and only after a turn that ran or
+                    wrote migrations. PostgreSQL is not compared yet.
+                </p>
+                <p>
+                    The other thing a turn leaves for the next person is an
+                    environment variable nobody told them about. When a turn starts
+                    reading one, <code>env('X')</code> in PHP or
+                    <code>process.env.X</code> in JavaScript among others, that the
+                    nearest <code>.env.example</code> does not list, a <strong>Not in
+                    .env.example</strong> card names it, and <strong>Add to
+                    .env.example</strong> adds it at the end as <code>X=</code>, for
+                    Freddy to fill in or describe. No model is asked, and projects
+                    without an example file get no card.
                 </p>
 
                 <h2 id="undo-an-instruction">Undoing one instruction, not everything after it</h2>
@@ -914,6 +944,7 @@ CHAPTERS = [
             "How checkpoints are stored, and the two limits: files only, and a Git repository",
             "How a second agent cross-examines a plan, and how Scope Fence holds a turn to it",
             "How Undo this instruction takes back one message's changes and keeps what came after",
+            "What a turn did to the database, and the environment variables it started reading",
         ],
         "next": "you review the changes properly: the Changes tab, scopes, committing, and pull requests.",
     },
