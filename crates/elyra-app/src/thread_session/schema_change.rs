@@ -24,14 +24,12 @@ impl ThreadSession {
         else {
             return;
         };
-        // The newest: a turn that changed no file has the checkpoint of the
-        // one before it, with its own snapshot after that one's.
-        let Some(reference) = self
-            .db_snapshots(cx)
-            .into_iter()
-            .rfind(|(sha, _)| sha == checkpoint)
-            .map(|(_, reference)| reference)
-        else {
+        let Some(reference) = DbSnapshot::for_turn(
+            &self.db_snapshots(cx),
+            checkpoint,
+            Some(&self.items[turn].id.to_string()),
+        )
+        .map(|s| s.reference.clone()) else {
             return;
         };
         // A server's dump takes a while: only after turns that ran or wrote

@@ -78,14 +78,14 @@ impl ThreadSession {
             .iter()
             .rev()
             .find_map(|item| match &item.content {
-                ItemContent::User { checkpoint, .. } => Some(checkpoint.clone()),
+                ItemContent::User { checkpoint, .. } => Some((checkpoint.clone(), item.id)),
                 _ => None,
             })
-            .flatten();
+            .and_then(|(sha, turn)| Some((sha?, turn)));
         self.set_running(true, cx);
         self.activity = Some("Putting the files back…".into());
         cx.notify();
-        let job = checkpoint.map(|sha| self.restore_job(sha, cx));
+        let job = checkpoint.map(|(sha, turn)| self.restore_job(sha, Some(turn), cx));
         cx.spawn(async move |this, cx| {
             let restored = match job {
                 Some(job) => Some(job.await),

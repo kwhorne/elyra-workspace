@@ -439,23 +439,79 @@ fn db_snapshot_dir(thread: elyra_core::ThreadId) -> std::path::PathBuf {
         .join("db")
 }
 
-/// A thread's database snapshots: (checkpoint commit, snapshot reference).
-pub fn db_snapshots(
-    store: &elyra_core::Store,
-    thread: elyra_core::ThreadId,
-) -> Vec<(String, String)> {
+/// A database snapshot taken with a turn's checkpoint.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DbSnapshot {
+    /// The checkpoint commit.
+    pub sha: String,
+    /// What `grove::restore_database` takes.
+    pub reference: String,
+    /// The message whose turn it was taken before (None: saved before 1.21,
+    /// which kept only the commit).
+    pub turn: Option<String>,
+}
+
+impl DbSnapshot {
+    /// Kept as `[sha, reference, turn]`; before 1.21 as `[sha, reference]`.
+    fn parse(json: &str) -> Vec<DbSnapshot> {
+        serde_json::from_str::<Vec<Vec<String>>>(json)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|mut fields| {
+                let turn = (fields.len() > 2).then(|| fields.remove(2));
+                let reference = fields.get(1)?.clone();
+                Some(DbSnapshot {
+                    sha: fields.swap_remove(0),
+                    reference,
+                    turn,
+                })
+            })
+            .collect()
+    }
+
+    fn to_json(snapshots: &[DbSnapshot]) -> String {
+        let fields: Vec<Vec<&str>> = snapshots
+            .iter()
+            .map(|s| {
+                let mut fields = vec![s.sha.as_str(), s.reference.as_str()];
+                fields.extend(s.turn.as_deref());
+                fields
+            })
+            .collect();
+        serde_json::to_string(&fields).unwrap_or_else(|_| "[]".into())
+    }
+
+    /// The snapshot taken before the turn of message `turn` (its checkpoint
+    /// `sha`). Turns that changed no file share their checkpoint commit, so the
+    /// turn decides; a snapshot saved before 1.21 is matched by its commit.
+    pub fn for_turn<'a>(
+        snapshots: &'a [DbSnapshot],
+        sha: &str,
+        turn: Option<&str>,
+    ) -> Option<&'a DbSnapshot> {
+        turn.and_then(|turn| {
+            snapshots
+                .iter()
+                .find(|s| s.sha == sha && s.turn.as_deref() == Some(turn))
+        })
+        .or_else(|| snapshots.iter().find(|s| s.sha == sha && s.turn.is_none()))
+    }
+}
+
+/// A thread's database snapshots, oldest first.
+pub fn db_snapshots(store: &elyra_core::Store, thread: elyra_core::ThreadId) -> Vec<DbSnapshot> {
     store
         .setting(&db_snapshots_key(thread))
         .ok()
         .flatten()
-        .and_then(|json| serde_json::from_str(&json).ok())
+        .map(|json| DbSnapshot::parse(&json))
         .unwrap_or_default()
 }
 
 /// Forget a thread's database snapshots and delete them.
 pub fn drop_db_snapshots(store: &elyra_core::Store, thread: elyra_core::ThreadId) {
-    for (_, reference) in db_snapshots(store, thread) {
-        crate::grove::drop_snapshot(&reference);
+    for snapshot in db_snapshots(store, thread) {
+        crate::grove::drop_snapshot(&snapshot.reference);
     }
     let _ = store.set_setting(&db_snapshots_key(thread), "[]");
 }
@@ -528,7 +584,29 @@ fn sanitize(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_usd;
+    use super::{DbSnapshot, format_usd};
+
+    #[test]
+    fn a_turn_gets_its_own_database_snapshot() {
+        // Turns 2 and 3 changed no file: the same checkpoint as turn 1's
+        // end, each with its own snapshot. The first entry is from before 1.21.
+        let json = r#"[["a1","sqlite:/old"],["b2","sqlite:/two","turn-2"],["b2","sqlite:/three","turn-3"]]"#;
+        let snapshots = DbSnapshot::parse(json);
+        assert_eq!(snapshots.len(), 3);
+        let pick =
+            |sha, turn| DbSnapshot::for_turn(&snapshots, sha, turn).map(|s| s.reference.as_str());
+        assert_eq!(pick("b2", Some("turn-3")), Some("sqlite:/three"));
+        assert_eq!(pick("b2", Some("turn-2")), Some("sqlite:/two"));
+        // Another turn's snapshot is never taken for this one.
+        assert_eq!(pick("b2", Some("turn-4")), None);
+        // Saved before 1.21: matched by the commit.
+        assert_eq!(pick("a1", Some("turn-1")), Some("sqlite:/old"));
+        assert_eq!(
+            DbSnapshot::parse(&DbSnapshot::to_json(&snapshots)),
+            snapshots
+        );
+        assert!(DbSnapshot::parse("not json").is_empty());
+    }
 
     #[test]
     fn formats_amounts() {

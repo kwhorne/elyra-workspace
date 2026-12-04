@@ -444,7 +444,7 @@ fn hover_actions(
                     .icon(IconName::RotateCcwClock)
                     .tooltip("Restore files to before this message")
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.confirm_restore(sha.clone(), window, cx)
+                        this.confirm_restore(sha.clone(), id, window, cx)
                     })),
             )
         })

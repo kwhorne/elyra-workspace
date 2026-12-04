@@ -5,9 +5,8 @@
 use super::*;
 
 impl ThreadSession {
-    /// Database snapshots taken with this thread's checkpoints, oldest first:
-    /// (checkpoint commit, snapshot reference).
-    pub(super) fn db_snapshots(&self, cx: &App) -> Vec<(String, String)> {
+    /// Database snapshots taken with this thread's checkpoints, oldest first.
+    pub(super) fn db_snapshots(&self, cx: &App) -> Vec<DbSnapshot> {
         let Some(app) = self.app.upgrade() else {
             return Vec::new();
         };
@@ -18,6 +17,7 @@ impl ThreadSession {
     pub(super) fn remember_db_snapshot(
         &mut self,
         sha: &str,
+        turn: ItemId,
         reference: String,
         cx: &mut Context<Self>,
     ) {
@@ -25,12 +25,18 @@ impl ThreadSession {
             return;
         };
         let mut snapshots = self.db_snapshots(cx);
-        snapshots.push((sha.to_string(), reference));
+        snapshots.push(DbSnapshot {
+            sha: sha.to_string(),
+            reference,
+            turn: Some(turn.to_string()),
+        });
         let excess = snapshots.len().saturating_sub(MAX_DB_SNAPSHOTS);
-        let dropped: Vec<String> = snapshots.drain(..excess).map(|(_, r)| r).collect();
+        let dropped: Vec<String> = snapshots.drain(..excess).map(|s| s.reference).collect();
         let key = db_snapshots_key(self.thread.id);
-        if let Ok(json) = serde_json::to_string(&snapshots)
-            && let Err(err) = app.read(cx).store.set_setting(&key, &json)
+        if let Err(err) = app
+            .read(cx)
+            .store
+            .set_setting(&key, &DbSnapshot::to_json(&snapshots))
         {
             log::warn!("saving database snapshots: {err:#}");
         }
@@ -70,13 +76,14 @@ impl ThreadSession {
             .collect()
     }
 
-    /// Put the working tree back to how it was before a message was sent.
-    pub fn restore_checkpoint(&mut self, sha: String, cx: &mut Context<Self>) {
+    /// Put the working tree back to how it was before message `turn` (its
+    /// checkpoint `sha`) was sent.
+    pub fn restore_checkpoint(&mut self, sha: String, turn: ItemId, cx: &mut Context<Self>) {
         if self.running {
             self.notice("Stop the agent before restoring files.", true, cx);
             return;
         }
-        let job = self.restore_job(sha, cx);
+        let job = self.restore_job(sha, Some(turn), cx);
         cx.spawn(async move |this, cx| {
             let result = job.await;
             let _ = this.update(cx, |this, cx| {
@@ -109,14 +116,13 @@ impl ThreadSession {
     pub(super) fn restore_job(
         &self,
         sha: String,
+        turn: Option<ItemId>,
         cx: &mut Context<Self>,
     ) -> Task<anyhow::Result<Option<anyhow::Result<()>>>> {
         let cwd = self.working_dir();
-        let snapshot = self
-            .db_snapshots(cx)
-            .into_iter()
-            .find(|(s, _)| *s == sha)
-            .map(|(_, r)| r);
+        let turn = turn.map(|turn| turn.to_string());
+        let snapshot = DbSnapshot::for_turn(&self.db_snapshots(cx), &sha, turn.as_deref())
+            .map(|s| s.reference.clone());
         cx.background_executor().spawn(async move {
             let root = elyra_git::repo_root(&cwd)?;
             elyra_git::checkpoint::restore(&root, &sha)?;

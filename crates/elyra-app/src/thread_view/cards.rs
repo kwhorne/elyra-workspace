@@ -248,7 +248,13 @@ impl ThreadView {
         self.answer(request_id, QuestionAnswer::Answers { answers }, cx);
     }
 
-    pub fn confirm_restore(&mut self, sha: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn confirm_restore(
+        &mut self,
+        sha: String,
+        turn: ItemId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let session = self.session.clone();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (session, sha) = (session.clone(), sha.clone());
@@ -262,7 +268,7 @@ impl ThreadView {
                 .confirm()
                 .ok_text("Restore files")
                 .on_ok(move |_, _, cx| {
-                    session.update(cx, |s, cx| s.restore_checkpoint(sha.clone(), cx));
+                    session.update(cx, |s, cx| s.restore_checkpoint(sha.clone(), turn, cx));
                     true
                 })
         });

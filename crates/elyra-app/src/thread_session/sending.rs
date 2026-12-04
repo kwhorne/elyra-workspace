@@ -98,7 +98,7 @@ impl ThreadSession {
                     && let Some(index) = this.items.iter().position(|item| item.id == id)
                 {
                     if let Some(database) = database {
-                        this.remember_db_snapshot(&sha, database, cx);
+                        this.remember_db_snapshot(&sha, id, database, cx);
                     }
                     if let ItemContent::User { checkpoint, .. } = &mut this.items[index].content {
                         *checkpoint = Some(sha);
