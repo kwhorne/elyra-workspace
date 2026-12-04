@@ -7,6 +7,7 @@ pub mod github;
 pub mod ops;
 pub mod restack;
 pub mod scratch;
+pub mod trial;
 pub mod undo;
 
 use anyhow::{Context as _, Result, bail};

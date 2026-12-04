@@ -72,6 +72,7 @@ mod thread_search;
 mod thread_session;
 mod thread_view;
 mod transcript;
+mod trial_merge;
 mod undo;
 mod updater;
 mod updates;

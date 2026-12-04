@@ -6,7 +6,7 @@ use crate::{git, run, run_ok};
 use anyhow::{Context as _, Result, bail};
 use std::path::{Path, PathBuf};
 
-const IDENTITY: [(&str, &str); 4] = [
+pub(crate) const IDENTITY: [(&str, &str); 4] = [
     ("GIT_AUTHOR_NAME", "Elyra Workspace"),
     ("GIT_AUTHOR_EMAIL", "checkpoint@elyra.local"),
     ("GIT_COMMITTER_NAME", "Elyra Workspace"),

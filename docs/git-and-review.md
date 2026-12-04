@@ -222,6 +222,38 @@ If the branch has no pull request yet, you can create one:
 - Tick **Draft** to open it as a draft.
 - Press **Create pull request**. The branch is pushed first if needed.
 
+### Against main
+
+A branch can merge with `main` without a single Git conflict and still break,
+when `main` changed something its code relies on (a renamed function, a new
+required setting). At the top of the tab, Elyra tries the branch against the
+remote's `main` (`origin/main`, or `origin/master`) whenever the tab loads or
+you press its refresh button:
+
+1. It fetches `main` (quietly; if that fails, it uses `main` as last fetched and
+   says so).
+2. It merges the folder as it is, uncommitted changes included, with `main`
+   inside Git's object store: your folder, index and branch aren't touched.
+3. When that merge is clean, it runs the project's
+   [check command](context-and-goals.md#checks-after-each-turn) on it in a
+   temporary copy, as [Test the tests](context-and-goals.md#test-the-tests)
+   does.
+
+It then says one of:
+
+- **Up to date with origin/main**: nothing on `main` the branch lacks.
+- **Green against origin/main (+14 commits)**: the merge passes the checks.
+- **Merges cleanly with origin/main, but the checks fail on the merge**, with
+  the end of their output.
+- **Conflicts with origin/main in 2 files**, with the files.
+
+For the last two, **Ask the agent to fix it now** puts a message in the message
+box asking the agent to merge `main` into the branch and mend what breaks, while
+it still knows the change. It doesn't start while the thread's turn runs (the
+checks would share its test database), and a merge already checked isn't
+checked again until the folder or `main` changes. Without a remote `main`, the
+row doesn't show.
+
 ### What this branch does
 
 Below the form, the tab shows what the branch adds compared with `main` (or

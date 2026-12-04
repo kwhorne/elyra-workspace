@@ -16,6 +16,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub enum PrEvent {
     /// Text for the thread's composer (e.g. "address these review comments").
@@ -29,6 +31,16 @@ enum PrState {
     Unavailable(String),
     NoPr { branch: String, dirty: bool },
     Pr(Box<PullRequest>, Vec<Comment>),
+}
+
+/// The branch tried against main (`trial_merge`).
+enum TrialState {
+    Running,
+    /// With the check command it ran.
+    Done(
+        Result<Option<crate::trial_merge::Tried>, String>,
+        Option<String>,
+    ),
 }
 
 pub struct PrView {
@@ -45,6 +57,16 @@ pub struct PrView {
     overview: Option<Result<crate::instructions::Overview, String>>,
     /// The last restack, to put back.
     restacked: Option<crate::restack::Done>,
+    trial: Option<TrialState>,
+    trial_cancel: Option<Arc<AtomicBool>>,
+}
+
+impl Drop for PrView {
+    fn drop(&mut self) {
+        if let Some(cancel) = &self.trial_cancel {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 impl EventEmitter<PrEvent> for PrView {}
@@ -79,6 +101,8 @@ impl PrView {
             draft: false,
             overview: None,
             restacked: None,
+            trial: None,
+            trial_cancel: None,
         };
         this.refresh(cx);
         this
@@ -156,9 +180,13 @@ impl PrView {
                     PrState::Unavailable(reason) => !reason.contains("not a Git repository"),
                     _ => false,
                 };
+                let git = !matches!(&state, PrState::Unavailable(reason) if reason.contains("not a Git repository"));
                 this.state = state;
                 if overview {
                     this.load_overview(cx);
+                }
+                if git {
+                    this.try_against_main(cx);
                 }
                 cx.notify();
             });
@@ -193,6 +221,233 @@ impl PrView {
             });
         })
         .detach();
+    }
+
+    /// Merge the folder with the remote's default branch in the background
+    /// and run the checks on the merge (not while the thread's turn runs:
+    /// the checks would share its test database).
+    fn try_against_main(&mut self, cx: &mut Context<Self>) {
+        let session = self.session.as_ref().and_then(|s| s.upgrade());
+        if session.as_ref().is_some_and(|s| s.read(cx).running) {
+            return;
+        }
+        let command = session.and_then(|s| s.read(cx).check_command());
+        if let Some(earlier) = self.trial_cancel.take() {
+            earlier.store(true, Ordering::Relaxed);
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.trial_cancel = Some(cancel.clone());
+        self.trial = Some(TrialState::Running);
+        cx.notify();
+        let cwd = self.cwd.clone();
+        let run_command = command.clone();
+        let mine = cancel.clone();
+        let job = cx.background_executor().spawn(async move {
+            crate::trial_merge::run(&cwd, run_command.as_deref(), &cancel)
+                .map_err(|err| format!("{err:#}"))
+        });
+        cx.spawn(async move |this, cx| {
+            let tried = job.await;
+            let _ = this.update(cx, |this, cx| {
+                if this
+                    .trial_cancel
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, &mine))
+                {
+                    this.trial_cancel = None;
+                    this.trial = Some(TrialState::Done(tried, command));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn render_trial(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        use crate::trial_merge::Outcome;
+        let muted = cx.theme().muted_foreground;
+        let row = |icon: IconName, color: Hsla, text: String| {
+            h_flex()
+                .gap_2()
+                .text_sm()
+                .child(Icon::new(icon).small().text_color(color))
+                .child(div().flex_1().min_w_0().whitespace_normal().child(text))
+        };
+        let again = Button::new("trial-again")
+            .ghost()
+            .xsmall()
+            .icon(IconName::RefreshCw)
+            .tooltip("Fetch main and try again")
+            .on_click(cx.listener(|this, _, _, cx| this.try_against_main(cx)));
+        let section = v_flex()
+            .mx_3()
+            .mt_3()
+            .p_2()
+            .gap_1()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border);
+        let (tried, command) = match self.trial.as_ref()? {
+            TrialState::Running => {
+                return Some(
+                    section
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .text_sm()
+                                .text_color(muted)
+                                .child(Spinner::new().xsmall())
+                                .child("Trying the branch against main…"),
+                        )
+                        .into_any_element(),
+                );
+            }
+            TrialState::Done(Err(err), _) => {
+                return Some(
+                    section
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_xs()
+                                        .whitespace_normal()
+                                        .text_color(muted)
+                                        .child(format!(
+                                            "Couldn't try the branch against main: {err}"
+                                        )),
+                                )
+                                .child(again),
+                        )
+                        .into_any_element(),
+                );
+            }
+            TrialState::Done(Ok(None), _) => return None,
+            TrialState::Done(Ok(Some(tried)), command) => (tried, command),
+        };
+        let base = &tried.base;
+        let commits = format!(
+            "+{} commit{}",
+            tried.behind,
+            if tried.behind == 1 { "" } else { "s" }
+        );
+        let (head, detail): (AnyElement, Option<AnyElement>) = match &tried.outcome {
+            Outcome::UpToDate => (
+                row(
+                    IconName::CircleCheck,
+                    cx.theme().success,
+                    format!("Up to date with {base}"),
+                )
+                .into_any_element(),
+                None,
+            ),
+            Outcome::Merged { checks: None } => (
+                row(
+                    IconName::CircleCheck,
+                    cx.theme().success,
+                    format!("Merges cleanly with {base} ({commits}); no check command to run"),
+                )
+                .into_any_element(),
+                None,
+            ),
+            Outcome::Merged {
+                checks: Some(checks),
+            } if checks.passed => (
+                row(
+                    IconName::CircleCheck,
+                    cx.theme().success,
+                    format!("Green against {base} ({commits})"),
+                )
+                .into_any_element(),
+                None,
+            ),
+            Outcome::Merged {
+                checks: Some(checks),
+            } => (
+                row(
+                    IconName::TriangleAlert,
+                    cx.theme().warning,
+                    format!(
+                        "Merges cleanly with {base} ({commits}), but the checks fail on the merge"
+                    ),
+                )
+                .into_any_element(),
+                Some(
+                    div()
+                        .text_xs()
+                        .whitespace_normal()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_color(muted)
+                        .child(
+                            checks
+                                .output
+                                .trim()
+                                .lines()
+                                .rev()
+                                .take(6)
+                                .collect::<Vec<_>>()
+                                .into_iter()
+                                .rev()
+                                .collect::<Vec<_>>()
+                                .join("\n"),
+                        )
+                        .into_any_element(),
+                ),
+            ),
+            Outcome::Conflicts { files } => (
+                row(
+                    IconName::TriangleAlert,
+                    cx.theme().warning,
+                    format!(
+                        "Conflicts with {base} ({commits}) in {} file{}",
+                        files.len(),
+                        if files.len() == 1 { "" } else { "s" }
+                    ),
+                )
+                .into_any_element(),
+                Some(
+                    v_flex()
+                        .children(files.iter().take(8).map(|file| {
+                            div()
+                                .text_xs()
+                                .font_family(cx.theme().mono_font_family.clone())
+                                .text_color(muted)
+                                .child(file.clone())
+                        }))
+                        .into_any_element(),
+                ),
+            ),
+        };
+        let prompt = crate::trial_merge::prompt(tried, command.as_deref());
+        Some(
+            section
+                .child(h_flex().gap_2().child(div().flex_1().min_w_0().child(head)).child(again))
+                .children(detail)
+                .when(tried.stale, |this| {
+                    this.child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(format!("{base} as last fetched: fetching it failed.")),
+                    )
+                })
+                .when_some(prompt, |this, prompt| {
+                    this.child(
+                        h_flex().pt_1().child(
+                            Button::new("trial-ask")
+                                .small()
+                                .label("Ask the agent to fix it now")
+                                .tooltip("Puts a message in the composer: merge main into the branch and mend what it breaks")
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(PrEvent::Prompt(prompt.clone()))
+                                })),
+                        ),
+                    )
+                })
+                .into_any_element(),
+        )
     }
 
     fn project(&self, cx: &App) -> Option<elyra_core::ProjectId> {
@@ -1235,6 +1490,7 @@ impl Render for PrView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
+                    .children(self.render_trial(cx))
                     .child(body),
             )
     }
