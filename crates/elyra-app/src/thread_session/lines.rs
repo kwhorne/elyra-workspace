@@ -113,6 +113,18 @@ impl ThreadSession {
             return;
         };
         let (dir, project, thread) = (self.working_dir(), self.project.id, self.thread.id);
+        // Variables already shown in this thread aren't shown again.
+        let known: Vec<String> = self
+            .items
+            .iter()
+            .filter_map(|item| match &item.content {
+                ItemContent::MissingEnv { uses, .. } => {
+                    Some(uses.iter().map(|u| u.name.clone()).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
         // The folder as the turn left it, kept (a ref) for taking it back.
         let after_ref = format!("refs/elyra/{}/{}-after", thread.simple(), self.items.len());
         let job = cx.background_executor().spawn(async move {
@@ -120,6 +132,9 @@ impl ThreadSession {
             let after =
                 elyra_git::checkpoint::create(&root, &after_ref, "elyra: after turn").ok()?;
             let added = elyra_git::checkpoint::added_between(&root, &checkpoint, &after).ok()?;
+            // Environment variables it started reading that the example
+            // file doesn't list.
+            let env = crate::env_drift::missing(&root, &checkpoint, &added, &known);
             // Every file the turn added to, also from the shell, for the board.
             let mut files: Vec<String> = added
                 .iter()
@@ -132,12 +147,26 @@ impl ThreadSession {
                 .collect::<Vec<_>>();
             // Lines it took out, to see whose instructions they were for.
             let removed = crate::intent_guard::removed(&root, &checkpoint, &after);
-            Some((files, lines, after, removed, checkpoint))
+            Some((files, lines, after, removed, checkpoint, env))
         });
         cx.spawn(async move |this, cx| {
-            let Some((files, lines, after, removed, before)) = job.await else {
+            let Some((files, lines, after, removed, before, env)) = job.await else {
                 return;
             };
+            if !env.is_empty() {
+                let _ = this.update(cx, |this, cx| {
+                    for (file, uses) in env {
+                        this.append(
+                            ItemContent::MissingEnv {
+                                file,
+                                uses,
+                                outcome: None,
+                            },
+                            cx,
+                        );
+                    }
+                });
+            }
             if !removed.is_empty() {
                 let _ = this.update(cx, |this, cx| {
                     this.guard_intents(item, before, after.clone(), &removed, cx)

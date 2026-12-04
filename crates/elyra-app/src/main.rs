@@ -21,6 +21,7 @@ mod day_summary;
 mod dialogs;
 mod duel;
 mod editors;
+mod env_drift;
 mod events;
 mod export;
 mod felagi;

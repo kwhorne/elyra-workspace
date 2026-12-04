@@ -190,6 +190,24 @@ tries it.
 
 The command applies to every thread in the project. Empty turns it off.
 
+### New environment variables
+
+A turn that starts reading an environment variable the project's example file
+doesn't list leaves whoever sets the project up next guessing. After each turn,
+Elyra looks at the lines it added for variables read the usual ways:
+`env('X')` and `getenv('X')` in PHP, `std::env::var("X")` and `env!("X")` in
+Rust, `process.env.X` and `import.meta.env.X` in JavaScript,
+`os.environ["X"]` and `os.getenv("X")` in Python, `ENV["X"]` in Ruby and
+`os.Getenv("X")` in Go.
+
+Those the nearest example file above the code (`.env.example`, `.env.sample`,
+`.env.dist`, `.env.template` or `example.env`) doesn't list, and that the code
+didn't read before the turn, appear on a **Not in .env.example** card with the
+file reading each. **Add to .env.example** adds them at the end as `X=`, for you
+to fill in or describe; **Dismiss** leaves them out. A variable shows once per
+thread, and variables the system sets (`HOME`, `PATH`, `CI`, `NODE_ENV`,
+Cargo's) are left out. Projects without an example file get no card.
+
 ### Test the tests
 
 Green checks say the code passes the tests, not that the tests would notice if

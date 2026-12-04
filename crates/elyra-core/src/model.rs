@@ -162,6 +162,13 @@ pub enum ProposalOutcome {
     Dismissed,
 }
 
+/// An environment variable a turn started reading, and the file reading it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnvUse {
+    pub name: String,
+    pub path: String,
+}
+
 /// What the user did with files a turn changed outside its approved plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -500,6 +507,15 @@ pub enum ItemContent {
         /// Where it doesn't hold now (None: not checked yet).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         holds: Option<Vec<BrokenInvariant>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outcome: Option<ProposalOutcome>,
+    },
+    /// Environment variables a turn started reading that the project's example
+    /// environment file (`file`, from the top of the repository) doesn't list:
+    /// Created when they were added to it.
+    MissingEnv {
+        file: String,
+        uses: Vec<EnvUse>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outcome: Option<ProposalOutcome>,
     },

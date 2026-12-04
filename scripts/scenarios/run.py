@@ -1036,6 +1036,24 @@ def another_agent_cross_examines_the_plan(world, project):
     world.tool("interrupt_thread", thread_id=thread)
 
 
+@scenario(files={".env.example": "APP_NAME=Shop\n"})
+def a_new_environment_variable_is_offered_for_the_example(world, project):
+    thread = world.new_thread(project, "[write config.php] $key = env('STRIPE_SECRET'); $n = env('APP_NAME');")
+    world.wait(thread)
+
+    def cards():
+        return [i for i in world.items(thread) if i["kind"] == "missing_env"]
+    found = wait_for("the missing variable card", cards, 30)
+    expect(len(found) == 1 and found[0]["file"] == ".env.example", str(found))
+    expect([(u["name"], u["path"]) for u in found[0]["uses"]] == [("STRIPE_SECRET", "config.php")], str(found))
+    expect("outcome" not in found[0], "the user hasn't decided")
+    # Read again in the next turn: not shown twice.
+    world.tool("send_message", thread_id=thread, text="[write more.php] env('STRIPE_SECRET');")
+    world.wait(thread)
+    time.sleep(2)
+    expect(len(cards()) == 1, f"shown once: {cards()}")
+
+
 @scenario(check="true")
 def a_turn_holds_to_the_approved_plan(world, project):
     thread = world.new_thread(project, "[talk] Plan the change")

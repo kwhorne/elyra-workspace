@@ -218,4 +218,52 @@ impl ThreadSession {
             cx.notify();
         }
     }
+
+    /// The answer on a missing environment variables card: add them to the
+    /// example file (`NAME=`), or dismiss them.
+    pub fn decide_env(&mut self, card: ItemId, add: bool, cx: &mut Context<Self>) {
+        let Some(index) = self.items.iter().position(|item| item.id == card) else {
+            return;
+        };
+        let ItemContent::MissingEnv {
+            file,
+            uses,
+            outcome: None,
+        } = &self.items[index].content
+        else {
+            return;
+        };
+        let (file, names): (String, Vec<String>) =
+            (file.clone(), uses.iter().map(|u| u.name.clone()).collect());
+        let dir = self.working_dir();
+        let job = cx.background_executor().spawn(async move {
+            if add {
+                let root = elyra_git::repo_root(&dir)?;
+                crate::env_drift::add(&root, &file, &names)?;
+            }
+            anyhow::Ok(())
+        });
+        cx.spawn(async move |this, cx| {
+            let done = job.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Err(err) = done {
+                    this.notice(format!("Couldn't add them: {err:#}"), true, cx);
+                    return;
+                }
+                let Some(index) = this.items.iter().position(|item| item.id == card) else {
+                    return;
+                };
+                if let ItemContent::MissingEnv { outcome, .. } = &mut this.items[index].content {
+                    *outcome = Some(if add {
+                        elyra_core::ProposalOutcome::Created
+                    } else {
+                        elyra_core::ProposalOutcome::Dismissed
+                    });
+                    this.persist_item(index, cx);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
 }

@@ -395,6 +395,95 @@ pub(super) fn invariant_proposal_card(
         .into_any_element()
 }
 
+/// Environment variables a turn started reading that the example file
+/// doesn't list: add them, or dismiss.
+pub(super) fn missing_env_card(
+    id: ItemId,
+    file: &str,
+    uses: &[elyra_core::EnvUse],
+    outcome: Option<elyra_core::ProposalOutcome>,
+    cx: &Context<ThreadView>,
+) -> AnyElement {
+    use elyra_core::ProposalOutcome;
+    let muted = cx.theme().muted_foreground;
+    let pending = outcome.is_none();
+    let what = if uses.len() == 1 {
+        "1 variable".to_string()
+    } else {
+        format!("{} variables", uses.len())
+    };
+    let title = match outcome {
+        None => format!("Not in {file}: {what}"),
+        Some(ProposalOutcome::Created) => format!("Added to {file}: {what}"),
+        Some(ProposalOutcome::Dismissed) => format!("Left out of {file}: {what}"),
+    };
+    let decide = |key: &'static str, label: String, add: bool| {
+        Button::new(SharedString::from(format!("env-{key}-{id}")))
+            .small()
+            .label(label)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.session
+                    .update(cx, |session, cx| session.decide_env(id, add, cx))
+            }))
+    };
+    let color = if pending { cx.theme().info } else { muted };
+    v_flex()
+        .w_full()
+        .p_2()
+        .gap_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if pending { color } else { cx.theme().border })
+        .when(pending, |this| this.bg(color.opacity(0.06)))
+        .child(
+            h_flex()
+                .gap_2()
+                .text_sm()
+                .child(Icon::new(IconName::Settings2).small().text_color(color))
+                .child(div().font_weight(FontWeight::MEDIUM).child(title)),
+        )
+        .when(pending, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .whitespace_normal()
+                    .text_color(muted)
+                    .child("The turn started reading these; whoever sets the project up next won't know to set them."),
+            )
+        })
+        .children(uses.iter().map(|u| {
+            h_flex()
+                .gap_2()
+                .text_xs()
+                .child(
+                    div()
+                        .flex_none()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .text_color(if pending { cx.theme().foreground } else { muted })
+                        .child(u.name.clone()),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_color(muted)
+                        .child(u.path.clone()),
+                )
+        }))
+        .when(pending, |this| {
+            this.child(
+                h_flex()
+                    .pt_1()
+                    .gap_2()
+                    .child(decide("add", format!("Add to {file}"), true).primary())
+                    .child(decide("dismiss", "Dismiss".into(), false).ghost()),
+            )
+        })
+        .into_any_element()
+}
+
 /// Files a turn changed outside the approved plan: put back or allow them.
 pub(super) fn scope_fence_card(
     id: ItemId,

@@ -123,6 +123,9 @@ def rich_items():
         {"kind": "invariants", "checked": ["API controllers scope queries to the tenant", "No dd( in committed code"]},
         {"kind": "check", "command": "vendor/bin/pint --test && php artisan test --parallel --stop-on-failure", "passed": True,
          "duration_ms": 39800, "output": "Tests: 214 passed"},
+        {"kind": "missing_env", "file": ".env.example", "uses": [
+            {"name": "STRIPE_SECRET", "path": "config/services.php"},
+            {"name": "STRIPE_WEBHOOK_SECRET_FOR_THE_EUROPEAN_ACCOUNT", "path": "app/Http/Controllers/Webhooks/StripeWebhookController.php"}]},
         {"kind": "scope_fence", "outside": ["config/app.php"], "decision": "allowed"},
         {"kind": "scope_fence", "outside": ["app/Support/helpers.php", "database/migrations/2024_01_01_000004_orders.php",
                                             "composer.lock"]},
