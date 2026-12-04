@@ -89,6 +89,9 @@ pub struct Preferences {
     /// Have this agent cross-examine every plan before it is approved
     /// (`ProviderKind::as_str`; empty: only on request).
     pub cross_examine_with: String,
+    /// Hold each turn to the plan approved for its instruction: files it
+    /// changed that the plan doesn't name wait for the user (Scope Fence).
+    pub hold_to_plan: bool,
     /// Small changes the mutation gate tries after green checks (0: off).
     pub mutation_changes: u32,
     /// Only when the checks took at most this many seconds (they run once
@@ -223,6 +226,7 @@ impl Default for Preferences {
             auto_route: false,
             stuck_agents: "ask".into(),
             cross_examine_with: String::new(),
+            hold_to_plan: false,
             mutation_changes: 4,
             mutation_max_check_secs: 30,
         }

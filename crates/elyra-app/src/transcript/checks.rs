@@ -395,6 +395,96 @@ pub(super) fn invariant_proposal_card(
         .into_any_element()
 }
 
+/// Files a turn changed outside the approved plan: put back or allow them.
+pub(super) fn scope_fence_card(
+    id: ItemId,
+    outside: &[String],
+    decision: Option<elyra_core::FenceDecision>,
+    cx: &Context<ThreadView>,
+) -> AnyElement {
+    use elyra_core::FenceDecision;
+    let muted = cx.theme().muted_foreground;
+    let pending = decision.is_none();
+    let files = if outside.len() == 1 {
+        "1 file".to_string()
+    } else {
+        format!("{} files", outside.len())
+    };
+    let title = match decision {
+        None => format!("Outside the plan: {files}"),
+        Some(FenceDecision::PutBack) => format!("Put back outside the plan: {files}"),
+        Some(FenceDecision::Allowed) => format!("Allowed outside the plan: {files}"),
+    };
+    let decide = |key: &'static str, label: &'static str, put_back: bool| {
+        Button::new(SharedString::from(format!("fence-{key}-{id}")))
+            .small()
+            .label(label)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.session
+                    .update(cx, |session, cx| session.decide_fence(id, put_back, cx))
+            }))
+    };
+    let color = if pending { cx.theme().warning } else { muted };
+    v_flex()
+        .w_full()
+        .p_2()
+        .gap_1()
+        .rounded_md()
+        .border_1()
+        .border_color(if pending { color } else { cx.theme().border })
+        .when(pending, |this| this.bg(color.opacity(0.06)))
+        .child(
+            h_flex()
+                .gap_2()
+                .text_sm()
+                .child(Icon::new(IconName::ShieldAlert).small().text_color(color))
+                .child(div().font_weight(FontWeight::MEDIUM).child(title)),
+        )
+        .when(pending, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .whitespace_normal()
+                    .text_color(muted)
+                    .child("The approved plan doesn't name these. The checks wait for you."),
+            )
+        })
+        .children(outside.iter().take(12).map(|path| {
+            div()
+                .text_xs()
+                .whitespace_normal()
+                .font_family(cx.theme().mono_font_family.clone())
+                .text_color(if pending { cx.theme().foreground } else { muted })
+                .child(path.clone())
+        }))
+        .when(outside.len() > 12, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("and {} more", outside.len() - 12)),
+            )
+        })
+        .when(pending, |this| {
+            this.child(
+                h_flex()
+                    .pt_1()
+                    .gap_2()
+                    .child(
+                        decide("put-back", "Put back", true)
+                            .primary()
+                            .tooltip("Put these files back as they were before the instruction; the agent hears of it with its next message"),
+                    )
+                    .child(
+                        decide("allow", "Allow", false)
+                            .ghost()
+                            .tooltip("Keep the changes; these files belong to the plan from now on"),
+                    ),
+            )
+        })
+        .into_any_element()
+}
+
 /// The mutation gate: small changes to the lines the instruction added, and
 /// whether the checks caught each.
 pub(super) fn mutation_card(

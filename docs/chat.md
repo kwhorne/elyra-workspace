@@ -201,6 +201,29 @@ You can also approve the plan without waiting. **Settings → After each turn �
 Cross-examine every plan with** picks an agent that cross-examines every plan as
 it is presented (not plans by the same agent).
 
+### Hold to the plan
+
+With **Settings → After each turn → Hold turns to the approved plan**, an
+approved plan also fences in what its message may change. After each of the
+message's turns (its automatic fixes too), Elyra compares the files changed
+since the message with those the plan names. Files the plan doesn't cover
+appear on an **Outside the plan** card, and the checks wait for you:
+
+- **Put back** puts them back as they were before the message. The agent hears
+  of it with its next message: keep to the plan, and ask before changing one of
+  them again.
+- **Allow** keeps the changes; those files count as part of the plan from then
+  on.
+- **Stop** ends the turn without either.
+
+A plan covers a file it names (by its path, its path from the thread's folder,
+or its name alone), every file in a folder it names, the lock file next to a
+manifest it covers (`Cargo.lock` with `Cargo.toml`, `package-lock.json` with
+`package.json`, …) and tests named after a file it names
+(`tests/Unit/CartTotalTest.php` with `CartTotal.php`). A plan that names no files
+fences nothing, and Elyra's own `.elyra/` files are never fenced. The fence holds
+until your next message of your own.
+
 ## Message actions
 
 Hover over a message to see its actions:

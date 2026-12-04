@@ -1016,6 +1016,15 @@ fn turns_page() -> SettingPage {
                 .description(
                     "When an agent presents a plan, this agent checks it against the code in a read-only side chat before you approve it, and its objections appear under the plan. Not for plans by the same agent.",
                 ),
+            )
+            .item(
+                SettingItem::new(
+                    "Hold turns to the approved plan",
+                    switch(|p| p.hold_to_plan, |p, v| p.hold_to_plan = v).default_value(false),
+                )
+                .description(
+                    "After each turn of a message whose plan you approved, files it changed that the plan doesn't name (or that aren't in a folder it names) are listed on a card: put them back or allow them. The checks wait for your answer. Lock files go with their manifest and tests with the file they are named after.",
+                ),
             ),
         )
         .group(

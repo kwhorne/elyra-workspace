@@ -1036,6 +1036,47 @@ def another_agent_cross_examines_the_plan(world, project):
     world.tool("interrupt_thread", thread_id=thread)
 
 
+@scenario(check="true")
+def a_turn_holds_to_the_approved_plan(world, project):
+    thread = world.new_thread(project, "[talk] Plan the change")
+    world.wait(thread, 30)
+    # Approving a plan takes a click: the instruction and its approved plan
+    # go in while the app is closed, from where the first message started.
+    world.stop()
+    with world.db() as db:
+        rows = db.execute("SELECT seq, content, created_at FROM transcript_items WHERE thread_id = ? "
+                          "ORDER BY seq", (thread,)).fetchall()
+        first = next(json.loads(c) for _, c, _ in rows if json.loads(c)["kind"] == "user")
+        seq, created = rows[-1][0], rows[-1][2]
+        for content in [
+            {"kind": "user", "text": "Count up", "checkpoint": first["checkpoint"], "attachments": []},
+            {"kind": "approval", "request_id": "plan-1", "tool_name": "ExitPlanMode", "description": None,
+             "input": {"plan": "1. Add one to `value.txt`"}, "decision": "allowed"},
+        ]:
+            seq += 1
+            db.execute("INSERT INTO transcript_items (id, thread_id, seq, content, created_at) "
+                       "VALUES (?, ?, ?, ?, ?)", (str(uuid.uuid4()), thread, seq, json.dumps(content), created))
+        prefs = json.loads(db.execute("SELECT value FROM settings WHERE key = 'preferences'").fetchone()[0])
+        prefs["hold_to_plan"] = True
+        db.execute("UPDATE settings SET value = ? WHERE key = 'preferences'", (json.dumps(prefs),))
+    world.start()
+    # A turn of the same instruction (an automatic fix) writes a file the plan doesn't name.
+    world.tool("send_message", thread_id=thread, text="The project's checks failed after your changes: "
+               "`true` (automatic fix 1 of 2). [write notes.txt] also this")
+
+    def card():
+        return next((i for i in world.items(thread) if i["kind"] == "scope_fence"), None)
+    fence = wait_for("the Scope Fence card", card, 60)
+    expect(fence["outside"] == ["notes.txt"] and "decision" not in fence, str(fence))
+    expect(world.status(thread) == "needs_approval", f"the turn waits for you: {world.status(thread)}")
+    time.sleep(1)
+    items = world.items(thread)
+    at = next(n for n, i in enumerate(items) if i["kind"] == "scope_fence")
+    expect(not any(i["kind"] == "check" for i in items[at:]), "the checks wait for the answer")
+    world.tool("interrupt_thread", thread_id=thread)
+    wait_for("the turn to end", lambda: world.status(thread) == "idle", 20)
+
+
 @scenario(check='python3 -B -c "import rules; assert rules.free(600)"')
 def the_tests_are_tested(world, project):
     rule = "def free(total): return total > 500 and total != 999"

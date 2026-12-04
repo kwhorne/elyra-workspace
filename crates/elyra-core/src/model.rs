@@ -162,6 +162,16 @@ pub enum ProposalOutcome {
     Dismissed,
 }
 
+/// What the user did with files a turn changed outside its approved plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FenceDecision {
+    /// Put back as they were before the instruction.
+    PutBack,
+    /// Kept: they belong to the plan from now on.
+    Allowed,
+}
+
 /// A rule the code must keep, checked by Elyra after turns without asking a
 /// model: kept in the repository as `.elyra/invariants/<name>.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -492,6 +502,13 @@ pub enum ItemContent {
         holds: Option<Vec<BrokenInvariant>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outcome: Option<ProposalOutcome>,
+    },
+    /// Files a turn changed outside the plan the user approved for its
+    /// instruction (Settings → Hold turns to the approved plan).
+    ScopeFence {
+        outside: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decision: Option<FenceDecision>,
     },
     /// After green checks, the lines the instruction added were changed one
     /// small way at a time and the checks run again: what they didn't catch

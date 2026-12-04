@@ -65,6 +65,17 @@ pub fn markdown(title: &str, items: &[elyra_core::TranscriptItem]) -> String {
                     mutants.len()
                 ));
             }
+            ItemContent::ScopeFence { outside, decision } => {
+                let what = match decision {
+                    Some(elyra_core::FenceDecision::PutBack) => "put back",
+                    Some(elyra_core::FenceDecision::Allowed) => "allowed",
+                    None => "not decided",
+                };
+                out.push_str(&format!(
+                    "\n> Outside the plan ({what}): {}\n",
+                    outside.join(", ")
+                ));
+            }
             ItemContent::Stuck { reason, .. } => {
                 out.push_str(&format!("\n> Going in circles: {reason}\n"))
             }

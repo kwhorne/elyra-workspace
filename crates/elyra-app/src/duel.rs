@@ -388,7 +388,7 @@ fn keep_tests_only(root: &Path, before: &str) -> anyhow::Result<(Vec<String>, Ve
 }
 
 /// A file as it is in `snapshot` (removed when it isn't there).
-fn put_back(root: &Path, snapshot: &str, path: &str) -> std::io::Result<()> {
+pub(crate) fn put_back(root: &Path, snapshot: &str, path: &str) -> std::io::Result<()> {
     let target = root.join(path);
     match elyra_git::undo::content_at(root, snapshot, path) {
         Some(content) => {

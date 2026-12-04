@@ -6,6 +6,11 @@ use super::*;
 impl ThreadSession {
     pub fn interrupt(&mut self, cx: &mut Context<Self>) {
         self.stopped = true;
+        // Waiting on a Scope Fence card: no agent to stop, the turn ends.
+        if let Some(spent_before) = self.fence_hold.take() {
+            self.finish_turn(false, spent_before, cx);
+            return;
+        }
         if let Some(cancel) = &self.check_cancel {
             cancel.store(true, Ordering::Relaxed);
         }

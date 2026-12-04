@@ -32,6 +32,7 @@ mod kept_tests;
 mod lines;
 mod mutation_gate;
 mod proposals;
+mod scope_fence;
 mod sending;
 mod settings;
 mod stuck;
@@ -74,6 +75,9 @@ pub struct ThreadSession {
     /// What the last turn took out of other instructions, for the agent's
     /// next message.
     rewrite_note: Option<String>,
+    /// The turn waits for the answer on a Scope Fence card: what had been
+    /// spent before it (for after the checks).
+    fence_hold: Option<f64>,
     /// Errors the message being worked on carried: (one line, what the agent
     /// was given), for offering to keep them as a test.
     pub errors_in_turn: Vec<(String, String)>,
@@ -174,6 +178,7 @@ impl ThreadSession {
             lines_recorded: 0,
             gates_done: 0,
             rewrite_note: None,
+            fence_hold: None,
             errors_in_turn: Vec::new(),
             kept_test: None,
             warm_started: false,
@@ -237,6 +242,7 @@ impl ThreadSession {
                 item.content,
                 ItemContent::Approval { decision: None, .. }
                     | ItemContent::Question { answer: None, .. }
+                    | ItemContent::ScopeFence { decision: None, .. }
             )
         })
     }

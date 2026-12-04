@@ -301,6 +301,14 @@ impl ThreadSession {
         );
         self.thread.last_activity_at = Some(Utc::now());
         self.record_line_origins(cx);
+        if !is_error && !self.stopped && self.hold_to_plan(spent_before, cx) {
+            return;
+        }
+        self.after_turn(is_error, spent_before, cx);
+    }
+
+    /// After the turn and its Scope Fence: the checks, or the end.
+    pub(super) fn after_turn(&mut self, is_error: bool, spent_before: f64, cx: &mut Context<Self>) {
         // Done means green: the turn ends when the project's checks and
         // journeys pass.
         let command = self.check_command();

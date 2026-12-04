@@ -123,6 +123,9 @@ def rich_items():
         {"kind": "invariants", "checked": ["API controllers scope queries to the tenant", "No dd( in committed code"]},
         {"kind": "check", "command": "vendor/bin/pint --test && php artisan test --parallel --stop-on-failure", "passed": True,
          "duration_ms": 39800, "output": "Tests: 214 passed"},
+        {"kind": "scope_fence", "outside": ["config/app.php"], "decision": "allowed"},
+        {"kind": "scope_fence", "outside": ["app/Support/helpers.php", "database/migrations/2024_01_01_000004_orders.php",
+                                            "composer.lock"]},
     ]
 
 
