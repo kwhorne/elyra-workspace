@@ -1235,11 +1235,16 @@ def a_new_message_stops_testing_the_tests(world, project):
     world.tool("send_message", thread_id=thread, text="[talk]")
     world.wait(thread)
 
-    def gate():
+    # Stopped while it chose its changes, there is no card (the [talk] turn
+    # changes nothing, so it doesn't run again); once running, its card says
+    # it was stopped.
+    def settled():
         cards = [i for i in world.items(thread) if i["kind"] == "mutation_gate"]
-        return cards[0] if cards and cards[0]["state"]["state"] != "running" else None
-    card = wait_for("the mutation gate to end", gate, 30)
-    expect(card["state"]["state"] == "stopped", f"stopped by the new message: {card}")
+        return all(c["state"]["state"] != "running" for c in cards)
+    wait_for("the mutation gate to end", settled, 30)
+    time.sleep(3)
+    states = [i["state"]["state"] for i in world.items(thread) if i["kind"] == "mutation_gate"]
+    expect(states in ([], ["stopped"]), f"stopped by the new message: {states}")
 
 
 def main():
