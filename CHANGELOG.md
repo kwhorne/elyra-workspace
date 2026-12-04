@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.20.0
+
+Two guards for what an agent does with a plan and a branch: Scope Fence keeps
+a turn to the plan you approved, and the PR tab tries the branch against
+`main` before you open the pull request. Also fixes from a review: Stop reaches
+slow invariant commands, and testing the tests no longer lands in the next turn.
+
+- **Hold to the plan (Scope Fence).** With **Settings → After each turn → Hold
+  turns to the approved plan**, the files a plan names fence in what its message
+  may change. After each of the message's turns, files the plan doesn't cover
+  appear on an **Outside the plan** card, and the checks wait: **Put back**
+  restores them as they were before the message (and the agent hears of it),
+  **Allow** keeps them as part of the plan. A plan covers the files and folders
+  it names, the lock file next to a manifest it covers, and tests named after a
+  file it names. Off by default. See
+  [Hold to the plan](docs/chat.md#hold-to-the-plan).
+- **The PR tab tries the branch against main.** A branch can merge without a
+  conflict and still break, when `main` changed something its code relies on.
+  The PR tab fetches `origin/main`, merges the folder as it is with it in Git's
+  object store (your folder, index and branch stay as they are) and runs the
+  project's checks on a clean merge in a temporary copy: **Green against
+  origin/main (+14 commits)**, clean but failing checks, or the files in
+  conflict, with **Ask the agent to fix it now**. See
+  [Against main](docs/git-and-review.md#against-main).
+- **Stop stops an invariant's command.** A slow command invariant (a linter, a
+  type check) ran on after Stop until it finished or reached its minute. Stop
+  now ends it and what it started, and the checks don't start.
+- **No testing the tests in the middle of the next turn.** A message sent while
+  Test the tests was still choosing its changes got the gate's card in the
+  middle of its turn, stopped at once. It now waits for that turn's checks, as
+  it does when it is further along.
+- **Smaller fixes.** The context report finds each tool result's call at once
+  instead of searching the thread for it (noticeable in long threads), and
+  deleting both threads of a Red vs. Blue duel removes the duel and its
+  snapshot of the tests (`refs/elyra/duel/…`).
+
 ## 1.19.5
 
 A security update of the database library; nothing changes in how Elyra
