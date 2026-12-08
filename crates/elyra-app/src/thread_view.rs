@@ -110,6 +110,8 @@ pub struct ThreadView {
     app_errors: Vec<crate::app_errors::Traced>,
     /// How far the app's log was read.
     log_seen: Option<crate::app_errors::Seen>,
+    /// Dismissal generation last synced for this thread's folder.
+    log_dismissed_gen: u64,
     _grove_watch: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -175,7 +177,9 @@ impl ThreadView {
                 if !recent {
                     continue;
                 }
-                let Ok(seen) = this.update(cx, |this, _| this.log_seen.clone()) else {
+                let Ok((seen, dismissed_gen)) =
+                    this.update(cx, |this, cx| this.prepare_log_poll(&dir, cx))
+                else {
                     break;
                 };
                 let (requests, (seen, logged)) = cx
@@ -183,13 +187,15 @@ impl ThreadView {
                     .spawn(async move {
                         // The app's own log, and the line each error failed on.
                         let (seen, errors) = crate::app_errors::new_errors(&dir, seen);
+                        let root = elyra_git::repo_root(&dir).ok();
                         let logged: Vec<_> = errors
                             .into_iter()
                             .rev()
-                            .take(MAX_SERVER_ERRORS)
+                            .take(50)
                             .map(|error| {
-                                let culprit = elyra_git::repo_root(&dir).ok().and_then(|root| {
-                                    crate::app_errors::culprit(&root, &error).map(|c| (root, c))
+                                let culprit = root.as_ref().and_then(|root| {
+                                    crate::app_errors::culprit(root, &error)
+                                        .map(|c| (root.clone(), c))
                                 });
                                 (error, culprit)
                             })
@@ -203,8 +209,7 @@ impl ThreadView {
                     if let Some(requests) = requests {
                         this.saw_requests(requests, cx);
                     }
-                    this.log_seen = seen;
-                    this.saw_app_errors(logged, cx);
+                    this.finish_log_poll(seen, dismissed_gen, logged, cx);
                 });
                 if alive.is_err() {
                     break;
@@ -245,6 +250,7 @@ impl ThreadView {
             server_seen: None,
             app_errors: Vec::new(),
             log_seen: None,
+            log_dismissed_gen: 0,
             _grove_watch: grove_watch,
             warmed_up: false,
             _subscriptions: subscriptions,

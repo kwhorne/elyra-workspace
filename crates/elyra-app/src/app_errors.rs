@@ -34,26 +34,32 @@ pub struct Culprit {
 }
 
 /// The errors in a piece of Laravel's log (`[time] env.LEVEL: message …`).
+/// Entries logged by the test suite (`testing.ERROR`, PHPUnit/Pest frames)
+/// are left out: tests often trigger errors on purpose.
 pub fn parse(text: &str) -> Vec<AppError> {
-    let mut entries: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut entries: Vec<(String, String, String, Vec<String>)> = Vec::new();
     for line in text.lines() {
-        if let Some((at, level, first)) = header(line) {
-            entries.push((at, level, vec![first.to_string()]));
-        } else if let Some((_, _, lines)) = entries.last_mut() {
+        if let Some((at, env, level, first)) = header(line) {
+            entries.push((at, env, level, vec![first.to_string()]));
+        } else if let Some((_, _, _, lines)) = entries.last_mut() {
             lines.push(line.to_string());
         }
     }
     entries
         .into_iter()
-        .filter(|(_, level, _)| LEVELS.contains(&level.as_str()))
-        .map(|(at, level, lines)| {
+        .filter(|(_, env, level, _)| LEVELS.contains(&level.as_str()) && !is_test_env(env))
+        .filter_map(|(at, _, level, lines)| {
             let first = &lines[0];
-            // The message ends where the context's JSON begins.
-            let message = first
+            // The message ends where the context's JSON begins, or Monolog's
+            // empty ` [] []`.
+            let mut message = first
                 .split_once(" {\"")
                 .map_or(first.as_str(), |(message, _)| message)
-                .trim()
-                .to_string();
+                .trim();
+            while let Some(stripped) = message.strip_suffix(" []") {
+                message = stripped.trim_end();
+            }
+            let message = message.to_string();
             let mut frames = Vec::new();
             for line in &lines {
                 if let Some(frame) = thrown_at(line) {
@@ -63,31 +69,56 @@ pub fn parse(text: &str) -> Vec<AppError> {
                     frames.push(frame);
                 }
             }
+            if frames.iter().any(|(path, _)| is_test_frame(path)) {
+                return None;
+            }
             let text: String = lines.join("\n").chars().take(4_000).collect();
-            AppError {
+            Some(AppError {
                 at,
                 level,
                 message: message.chars().take(300).collect(),
                 frames,
                 text,
-            }
+            })
         })
         .collect()
 }
 
-/// `[2026-10-15 12:00:00] local.ERROR: message` → (time, level, message).
-fn header(line: &str) -> Option<(String, String, &str)> {
+/// `[2026-10-15 12:00:00] local.ERROR: message` → (time, env, level, message).
+fn header(line: &str) -> Option<(String, String, String, &str)> {
     let rest = line.strip_prefix('[')?;
     let (at, rest) = rest.split_once("] ")?;
     if !at.starts_with(|c: char| c.is_ascii_digit()) {
         return None;
     }
     let (channel, message) = rest.split_once(": ")?;
-    let (_, level) = channel.rsplit_once('.')?;
+    let (env, level) = channel.rsplit_once('.')?;
     level
         .chars()
         .all(|c| c.is_ascii_uppercase())
-        .then(|| (at.to_string(), level.to_string(), message))
+        .then(|| (at.to_string(), env.to_string(), level.to_string(), message))
+}
+
+fn is_test_env(env: &str) -> bool {
+    env.split('.')
+        .any(|part| part.eq_ignore_ascii_case("testing"))
+}
+
+/// A frame that belongs to PHPUnit, Pest or a PHP test class.
+fn is_test_frame(logged: &str) -> bool {
+    let path = logged.replace('\\', "/");
+    path.contains("/vendor/phpunit/")
+        || path.starts_with("vendor/phpunit/")
+        || path.contains("/vendor/pestphp/")
+        || path.starts_with("vendor/pestphp/")
+        || path.ends_with("Test.php")
+}
+
+/// Whether any frame of `error` points into the repository's `tests/` folder.
+fn is_in_tests(root: &Path, error: &AppError) -> bool {
+    error.frames.iter().any(|(logged, _)| {
+        in_repository(root, logged).is_some_and(|path| path.starts_with("tests/"))
+    })
 }
 
 /// `… at /path/File.php:42)` in an exception's summary.
@@ -127,9 +158,15 @@ fn in_repository(root: &Path, logged: &str) -> Option<String> {
 pub fn culprit(root: &Path, error: &AppError) -> Option<Culprit> {
     error.frames.iter().find_map(|(logged, line)| {
         let path = in_repository(root, logged)?;
-        if ["vendor/", "storage/", "bootstrap/cache/", "node_modules/"]
-            .iter()
-            .any(|skip| path.starts_with(skip))
+        if [
+            "vendor/",
+            "storage/",
+            "bootstrap/cache/",
+            "node_modules/",
+            "tests/",
+        ]
+        .iter()
+        .any(|skip| path.starts_with(skip))
         {
             return None;
         }
@@ -160,33 +197,67 @@ fn log_file(dir: &Path) -> Option<PathBuf> {
 /// Where reading the log got to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Seen {
-    file: PathBuf,
+    file: Option<PathBuf>,
     offset: u64,
 }
 
+impl Seen {
+    /// Whether `self` has read no further than `other` in the same file.
+    pub fn is_at_or_before(&self, other: &Self) -> bool {
+        match (&self.file, &other.file) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some(a), Some(b)) if a == b => self.offset <= other.offset,
+            (Some(_), Some(_)) => false,
+        }
+    }
+}
+
 /// The errors logged since `seen`; the first call only notes where the log
-/// ends. Blocking.
+/// ends (or that no log file exists yet, so errors written once it is created
+/// are read from its start). Blocking.
 pub fn new_errors(dir: &Path, seen: Option<Seen>) -> (Option<Seen>, Vec<AppError>) {
     let Some(file) = log_file(dir) else {
-        return (seen, Vec::new());
+        return (
+            Some(Seen {
+                file: None,
+                offset: 0,
+            }),
+            Vec::new(),
+        );
     };
     let Ok(len) = std::fs::metadata(&file).map(|m| m.len()) else {
         return (seen, Vec::new());
     };
     let from = match &seen {
-        None => return (Some(Seen { file, offset: len }), Vec::new()),
-        // Rotated to a new day's file, or cleared: from its start.
-        Some(seen) if seen.file != file || len < seen.offset => 0,
+        None => {
+            return (
+                Some(Seen {
+                    file: Some(file),
+                    offset: len,
+                }),
+                Vec::new(),
+            );
+        }
+        // Newly created, rotated to a new day's file, or cleared: from its start.
+        Some(seen) if seen.file.as_ref() != Some(&file) || len < seen.offset => 0,
         Some(seen) => seen.offset,
     };
-    let errors = if len > from {
+    let mut errors = if len > from {
         read_from(&file, from.max(len.saturating_sub(MAX_READ)))
             .map(|text| parse(&text))
             .unwrap_or_default()
     } else {
         Vec::new()
     };
-    (Some(Seen { file, offset: len }), errors)
+    errors.retain(|error| !is_in_tests(dir, error));
+    (
+        Some(Seen {
+            file: Some(file),
+            offset: len,
+        }),
+        errors,
+    )
 }
 
 /// The latest `limit` errors in the log, newest last. Blocking.
@@ -195,9 +266,10 @@ pub fn latest(dir: &Path, limit: usize) -> Vec<AppError> {
         return Vec::new();
     };
     let len = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-    let errors = read_from(&file, len.saturating_sub(MAX_READ))
+    let mut errors = read_from(&file, len.saturating_sub(MAX_READ))
         .map(|text| parse(&text))
         .unwrap_or_default();
+    errors.retain(|error| !is_in_tests(dir, error));
     let skip = errors.len().saturating_sub(limit);
     errors.into_iter().skip(skip).collect()
 }
@@ -217,6 +289,8 @@ pub struct Traced {
     pub culprit: Option<Culprit>,
     /// "“Thread” · Agent · date", and the instruction.
     pub written_for: Option<(String, String)>,
+    /// How many times this error occurred.
+    pub count: usize,
 }
 
 /// Look the failing line up in the line record.
@@ -242,12 +316,41 @@ pub fn trace(
         error,
         culprit,
         written_for,
+        count: 1,
     }
+}
+
+/// Add `incoming` to `list`, collapsing identical errors (same message and
+/// failing line) into one entry with a count, newest last, keeping at most
+/// `max` distinct entries.
+pub fn merge(list: &mut Vec<Traced>, incoming: Traced, max: usize) {
+    fn loc(t: &Traced) -> Option<(&str, u32)> {
+        t.culprit.as_ref().map(|c| (c.path.as_str(), c.line))
+    }
+    if let Some(pos) = list
+        .iter()
+        .position(|t| t.error.message == incoming.error.message && loc(t) == loc(&incoming))
+    {
+        let mut existing = list.remove(pos);
+        existing.count += incoming.count;
+        existing.error = incoming.error;
+        if incoming.written_for.is_some() {
+            existing.written_for = incoming.written_for;
+        }
+        list.push(existing);
+    } else {
+        list.push(incoming);
+    }
+    let keep = list.len().saturating_sub(max);
+    list.drain(..keep);
 }
 
 /// One line for the error chip.
 pub fn summary(traced: &Traced) -> String {
     let mut text = traced.error.message.clone();
+    if traced.count > 1 {
+        text.push_str(&format!(" (×{})", traced.count));
+    }
     if let Some(culprit) = &traced.culprit {
         text.push_str(&format!(" — {}:{}", culprit.path, culprit.line));
     }
@@ -259,8 +362,13 @@ pub fn summary(traced: &Traced) -> String {
 
 /// The error for an agent: what was logged, the line, who wrote it.
 pub fn describe(traced: &Traced) -> String {
+    let times = if traced.count > 1 {
+        format!(" (logged {} times)", traced.count)
+    } else {
+        String::new()
+    };
     let mut out = format!(
-        "{} {}: {}\n",
+        "{} {}{times}: {}\n",
         traced.error.at, traced.error.level, traced.error.message
     );
     match &traced.culprit {
@@ -296,7 +404,9 @@ pub fn describe(traced: &Traced) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{culprit, new_errors, parse};
+    use super::{
+        AppError, Culprit, Traced, culprit, describe, latest, merge, new_errors, parse, summary,
+    };
 
     const LOG: &str = r#"[2026-10-15 12:00:01] local.INFO: Cart viewed {"id":1}
 [2026-10-15 12:00:02] local.ERROR: Undefined array key "price" {"userId":1,"exception":"[object] (ErrorException(code: 0): Undefined array key \"price\" at /var/www/html/app/Http/Controllers/CartController.php:3)
@@ -305,7 +415,7 @@ mod tests {
 #1 /var/www/html/app/Http/Controllers/CartController.php(3): Illuminate\\Foundation\\Bootstrap\\HandleExceptions->Illuminate\\Foundation\\Bootstrap\\{closure}()
 #2 {main}
 "}
-[2026-10-15 12:00:03] production.CRITICAL: Queue down
+[2026-10-15 12:00:03] production.CRITICAL: Queue down [] []
 "#;
 
     #[test]
@@ -317,15 +427,104 @@ mod tests {
         assert_eq!(
             errors[0].frames,
             [
-                ("/var/www/html/app/Http/Controllers/CartController.php".to_string(), 3),
+                (
+                    "/var/www/html/app/Http/Controllers/CartController.php".to_string(),
+                    3
+                ),
                 (
                     "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/HandleExceptions.php".to_string(),
                     256
                 ),
-                ("/var/www/html/app/Http/Controllers/CartController.php".to_string(), 3),
+                (
+                    "/var/www/html/app/Http/Controllers/CartController.php".to_string(),
+                    3
+                ),
             ]
         );
         assert_eq!(errors[1].message, "Queue down");
+    }
+
+    #[test]
+    fn skips_errors_from_tests() {
+        let log = r#"[2026-12-08 10:55:00] testing.ERROR: Anthropic is down {"exception":"[object] (RuntimeException(code: 0): Anthropic is down at /app/tests/Feature/SOPLTicketTranslationTest.php:304)"}
+[2026-12-08 10:55:01] local.ERROR: Simulated outage {"exception":"[object] (RuntimeException(code: 0): Simulated outage at /app/tests/Feature/SOPLTicketTranslationTest.php:304)"}
+[2026-12-08 10:55:02] local.ERROR: Fake failure {"exception":"[object] (RuntimeException(code: 0): Fake failure at /app/app/Services/Ai.php:12)
+[stacktrace]
+#0 /app/vendor/phpunit/phpunit/src/Framework/TestCase.php(120): App\\Services\\Ai->call()
+#1 {main}
+"}
+[2026-12-08 10:55:03] local.ERROR: Real error {"exception":"[object] (RuntimeException(code: 0): Real error at /app/app/Services/Ai.php:12)"}
+"#;
+        let errors = parse(log);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].message, "Real error");
+    }
+
+    #[test]
+    fn skips_pest_files_in_tests_folder_and_catches_first_error_in_new_log() {
+        let root =
+            std::env::temp_dir().join(format!("elyra-app-errors-new-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("tests/Feature")).unwrap();
+        std::fs::create_dir_all(root.join("storage/logs")).unwrap();
+        std::fs::write(root.join("tests/Feature/Cart.php"), "<?php\n").unwrap();
+
+        // No log file exists yet: first poll notes that, so the very first
+        // logged error isn't dropped once the file is created.
+        let (seen, errors) = new_errors(&root, None);
+        assert!(seen.is_some());
+        assert!(errors.is_empty());
+
+        let log = root.join("storage/logs/laravel.log");
+        let pest_path = root.join("tests/Feature/Cart.php");
+        std::fs::write(
+            &log,
+            format!(
+                "[2026-12-08 10:55:00] local.ERROR: Pest fake {{\"exception\":\"[object] (RuntimeException(code: 0): Pest fake at {}:1)\"}}\n\
+                 [2026-12-08 10:55:01] local.ERROR: First real crash [] []\n",
+                pest_path.display()
+            ),
+        )
+        .unwrap();
+
+        let (_, errors) = new_errors(&root, seen);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].message, "First real crash");
+        assert_eq!(latest(&root, 5).len(), 1);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn merges_duplicate_errors_with_count() {
+        let make = |at: &str, message: &str, line: u32| Traced {
+            error: AppError {
+                at: at.into(),
+                level: "ERROR".into(),
+                message: message.into(),
+                frames: Vec::new(),
+                text: message.into(),
+            },
+            culprit: Some(Culprit {
+                path: "app/Cart.php".into(),
+                line,
+                text: "throw new Exception();".into(),
+            }),
+            written_for: None,
+            count: 1,
+        };
+        let mut list = Vec::new();
+        merge(&mut list, make("10:00:01", "Boom", 10), 3);
+        merge(&mut list, make("10:00:02", "Other", 20), 3);
+        merge(&mut list, make("10:00:03", "Boom", 10), 3);
+        merge(&mut list, make("10:00:04", "Boom", 10), 3);
+
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].error.message, "Other");
+        assert_eq!(list[1].error.message, "Boom");
+        assert_eq!(list[1].count, 3);
+        assert_eq!(list[1].error.at, "10:00:04");
+        assert_eq!(summary(&list[1]), "Boom (×3) — app/Cart.php:10");
+        assert!(describe(&list[1]).starts_with("10:00:04 ERROR (logged 3 times): Boom\n"));
     }
 
     #[test]

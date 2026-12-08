@@ -3,6 +3,24 @@
 
 use super::*;
 
+/// Shared per-folder dismissal state so dismissing or attaching app errors in
+/// one tab clears the same banner in other tabs watching the same log file.
+#[derive(Default)]
+struct DismissedAppLogs {
+    by_dir: HashMap<PathBuf, (u64, Option<crate::app_errors::Seen>)>,
+    generation: u64,
+}
+
+impl Global for DismissedAppLogs {}
+
+fn dismissed_for(
+    dir: &std::path::Path,
+    cx: &App,
+) -> Option<(u64, Option<crate::app_errors::Seen>)> {
+    cx.try_global::<DismissedAppLogs>()
+        .and_then(|d| d.by_dir.get(dir).cloned())
+}
+
 impl ThreadView {
     /// Show the thread's browser errors above the composer.
     pub fn set_browser(
@@ -116,6 +134,92 @@ impl ThreadView {
         .detach();
     }
 
+    /// Sync with any dismissal from another tab in the same folder before
+    /// polling the log file.
+    pub(super) fn prepare_log_poll(
+        &mut self,
+        dir: &std::path::Path,
+        cx: &mut Context<Self>,
+    ) -> (Option<crate::app_errors::Seen>, u64) {
+        if let Some((epoch, seen)) = dismissed_for(dir, cx)
+            && epoch > self.log_dismissed_gen
+        {
+            self.log_dismissed_gen = epoch;
+            if !self.app_errors.is_empty() {
+                self.app_errors.clear();
+                cx.notify();
+            }
+            if let Some(dismissed_seen) = seen
+                && self
+                    .log_seen
+                    .as_ref()
+                    .is_none_or(|cur| cur.is_at_or_before(&dismissed_seen))
+            {
+                self.log_seen = Some(dismissed_seen);
+            }
+        }
+        (self.log_seen.clone(), self.log_dismissed_gen)
+    }
+
+    /// Apply a completed log poll unless another tab dismissed this folder's
+    /// errors while the read was in flight.
+    pub(super) fn finish_log_poll(
+        &mut self,
+        seen: Option<crate::app_errors::Seen>,
+        started_epoch: u64,
+        logged: Vec<(
+            crate::app_errors::AppError,
+            Option<(std::path::PathBuf, crate::app_errors::Culprit)>,
+        )>,
+        cx: &mut Context<Self>,
+    ) {
+        let dir = self.session.read(cx).working_dir();
+        if let Some((epoch, dismissed_seen)) = dismissed_for(&dir, cx)
+            && epoch > started_epoch
+        {
+            self.log_dismissed_gen = epoch;
+            if !self.app_errors.is_empty() {
+                self.app_errors.clear();
+                cx.notify();
+            }
+            self.log_seen = match (seen, dismissed_seen) {
+                (Some(a), Some(b)) => Some(if a.is_at_or_before(&b) { b } else { a }),
+                (a, b) => a.or(b),
+            };
+            return;
+        }
+        self.log_seen = seen;
+        self.saw_app_errors(logged, cx);
+    }
+
+    fn mark_app_errors_dismissed(&mut self, cx: &mut Context<Self>) {
+        let dir = self.session.read(cx).working_dir();
+        let seen = self.log_seen.clone();
+        if !cx.has_global::<DismissedAppLogs>() {
+            cx.set_global(DismissedAppLogs::default());
+        }
+        let epoch = cx.update_global::<DismissedAppLogs, _>(|state, _| {
+            state.generation += 1;
+            let epoch = state.generation;
+            let merged_seen = match (state.by_dir.get(&dir).and_then(|(_, s)| s.clone()), seen) {
+                (Some(prev), Some(cur)) => Some(if prev.is_at_or_before(&cur) {
+                    cur
+                } else {
+                    prev
+                }),
+                (prev, cur) => cur.or(prev),
+            };
+            state.by_dir.insert(dir, (epoch, merged_seen));
+            epoch
+        });
+        self.log_dismissed_gen = epoch;
+    }
+
+    fn app_errors_dismissed_elsewhere(&self, cx: &App) -> bool {
+        let dir = self.session.read(cx).working_dir();
+        dismissed_for(&dir, cx).is_some_and(|(epoch, _)| epoch > self.log_dismissed_gen)
+    }
+
     /// Errors the app logged, with the instruction behind the failing line.
     pub(super) fn saw_app_errors(
         &mut self,
@@ -138,11 +242,9 @@ impl ThreadView {
                 Some((root, culprit)) => (root, Some(culprit)),
                 None => (dir.clone(), None),
             };
-            self.app_errors
-                .push(crate::app_errors::trace(state, &root, error, culprit));
+            let traced = crate::app_errors::trace(state, &root, error, culprit);
+            crate::app_errors::merge(&mut self.app_errors, traced, MAX_SERVER_ERRORS);
         }
-        let keep = self.app_errors.len().saturating_sub(MAX_SERVER_ERRORS);
-        self.app_errors.drain(..keep);
         cx.notify();
     }
 
@@ -209,6 +311,9 @@ impl ThreadView {
             ..Default::default()
         };
         self.app_errors.pop();
+        if self.app_errors.is_empty() {
+            self.mark_app_errors_dismissed(cx);
+        }
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let result = crate::ask_line::ask(&app, request, cx).await;
@@ -252,12 +357,20 @@ impl ThreadView {
                 replay: None,
             });
         }
-        for traced in std::mem::take(&mut self.app_errors) {
-            self.attachments.push(Attachment::Context {
-                title: format!("App error: {}", traced.error.message),
-                content: crate::app_errors::describe(&traced),
-                replay: None,
-            });
+        if !self.app_errors.is_empty() {
+            for traced in std::mem::take(&mut self.app_errors) {
+                let title = if traced.count > 1 {
+                    format!("App error (×{}): {}", traced.count, traced.error.message)
+                } else {
+                    format!("App error: {}", traced.error.message)
+                };
+                self.attachments.push(Attachment::Context {
+                    title,
+                    content: crate::app_errors::describe(&traced),
+                    replay: None,
+                });
+            }
+            self.mark_app_errors_dismissed(cx);
         }
         // Server errors come with Grove's explanation: the request, its SQL
         // and mail, and the error log.
@@ -316,7 +429,12 @@ impl ThreadView {
             [one] => parts.push(format!("server error: {}", one.line())),
             many => parts.push(format!("{} server errors", many.len())),
         }
-        match self.app_errors.as_slice() {
+        let app_errors = if self.app_errors_dismissed_elsewhere(cx) {
+            &[][..]
+        } else {
+            self.app_errors.as_slice()
+        };
+        match app_errors {
             [] => {}
             [one] => parts.push(crate::app_errors::summary(one)),
             many => parts.push(format!(
@@ -325,10 +443,7 @@ impl ThreadView {
                 crate::app_errors::summary(&many[many.len() - 1])
             )),
         }
-        let can_ask = self
-            .app_errors
-            .last()
-            .is_some_and(|t| t.written_for.is_some());
+        let can_ask = app_errors.last().is_some_and(|t| t.written_for.is_some());
         if parts.is_empty() {
             return None;
         }
@@ -387,7 +502,10 @@ impl ThreadView {
                                 browser.update(cx, |browser, cx| browser.dismiss_errors(cx));
                             }
                             this.server_errors.clear();
-                            this.app_errors.clear();
+                            if !this.app_errors.is_empty() {
+                                this.app_errors.clear();
+                                this.mark_app_errors_dismissed(cx);
+                            }
                             cx.notify();
                         })),
                 )
